@@ -48,28 +48,12 @@ export function parse(text: string): Game[] {
   })
 }
 
-/**
- * Phones get the share sheet, so the backup can leave the phone; everything else downloads.
- * Shared files are named .txt because Chrome refuses to share .json. The contents are the same.
- */
-export async function saveBackup(games: Game[]): Promise<'shared' | 'downloaded' | 'cancelled'> {
+/** Downloads the backup to this device, with no share menu in between. */
+export function saveBackup(games: Game[]): void {
   const now = new Date()
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-  const name = `the-collector-backup-${day}`
-  const text = serialize(games)
-  const shared = new File([text], `${name}.txt`, { type: 'text/plain' })
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [shared] })) {
-    try {
-      await navigator.share({ files: [shared] })
-      return 'shared'
-    } catch (error) {
-      if ((error as Error).name === 'AbortError') return 'cancelled'
-      // Sharing failed for another reason, so fall through to a download.
-    }
-  }
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const link = Object.assign(document.createElement('a'), { href: url, download: `${name}.json` })
+  const url = URL.createObjectURL(new Blob([serialize(games)], { type: 'application/json' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: `the-collector-backup-${day}.json` })
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return 'downloaded'
 }

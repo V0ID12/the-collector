@@ -28,12 +28,10 @@ export function useBackup(games: Game[], onDone: (message: string) => void) {
     last,
     ...backupStatus(games, last, snoozedUntil, now),
 
-    async backUp() {
-      const startedAt = Date.now()
-      const how = await saveBackup(games)
-      if (how === 'cancelled') return
-      saved(startedAt)
-      onDone(how === 'shared' ? 'Backup file created' : 'Backup downloaded. Keep a copy off this device too.')
+    backUp() {
+      saveBackup(games)
+      saved(Date.now())
+      onDone('Backup downloaded. Keep a copy off this device too.')
     },
 
     /** Throws an Error whose message can be shown as is. */
