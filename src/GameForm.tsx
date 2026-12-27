@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cover } from './Cover'
 import { findCovers } from './covers'
-import { formatDate } from './dates'
 import { TitleField } from './TitleField'
 import { db } from './db'
 import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Condition, type Game } from './games'
 import { sameTitle } from './match'
-import { formatMoney, parseMoney, priceLink, versusPaid } from './money'
+import { parseMoney, priceLink, versusPaid } from './money'
 
 /** Where to start in the form. */
 export type Focus = 'amount' | 'paid'
@@ -22,10 +21,9 @@ interface Props {
   focus?: Focus
   onClose: () => void
   onSaved: (game: Game, addMore: boolean) => void
-  onDelete: (game: Game) => Promise<void>
 }
 
-export function GameForm({ editing, draft, games, focus, onClose, onSaved, onDelete }: Props) {
+export function GameForm({ editing, draft, games, focus, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleBox = useRef<HTMLInputElement>(null)
   const amountBox = useRef<HTMLInputElement>(null)
@@ -151,7 +149,7 @@ export function GameForm({ editing, draft, games, focus, onClose, onSaved, onDel
   }
 
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="form-title" onClose={onClose}>
+    <dialog ref={dialog} className="sheet entry" aria-labelledby="form-title" onClose={onClose}>
       <form onSubmit={save} noValidate>
         <div className="sheet-head">
           <h2 id="form-title">{editing ? 'Edit game' : 'Add a game'}</h2>
@@ -289,55 +287,56 @@ export function GameForm({ editing, draft, games, focus, onClose, onSaved, onDel
         )}
 
         <div className="field">
-          <label htmlFor="amount">
-            {wanted ? "Most you'd pay, in dollars" : 'Value in dollars'} <span>optional</span>
-          </label>
-          <input
-            id="amount"
-            ref={amountBox}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            enterKeyHint="done"
-            placeholder="0.00"
-            value={wanted ? maxPrice : value}
-            onChange={(e) => (wanted ? setMaxPrice : setValue)(e.target.value)}
-          />
-          <p className="value-help">
-            {!wanted && editing?.value !== undefined && editing.valuedAt !== undefined && (
-              <>
-                {formatMoney(editing.value)} as of {formatDate(editing.valuedAt)}.{' '}
-              </>
+          <div className="pair">
+            <div className="field">
+              <label htmlFor="amount">
+                {wanted ? "Most you'd pay" : 'Worth'} <span>optional</span>
+              </label>
+              <input
+                id="amount"
+                ref={amountBox}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder="$0.00"
+                value={wanted ? maxPrice : value}
+                onChange={(e) => (wanted ? setMaxPrice : setValue)(e.target.value)}
+              />
+            </div>
+            {!wanted && (
+              <div className="field">
+                <label htmlFor="paid">
+                  You paid <span>optional</span>
+                </label>
+                <input
+                  id="paid"
+                  ref={paidBox}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  placeholder="$0.00"
+                  aria-describedby="paid-help"
+                  value={paid}
+                  onChange={(e) => setPaid(e.target.value)}
+                />
+              </div>
             )}
-            {title.trim() && consoleName && (
+          </div>
+          {!wanted && (
+            <p id="paid-help" className="value-help">
+              {typeof valueCents === 'number' && typeof paidCents === 'number' ? `It's worth ${versusPaid(valueCents, paidCents)}.` : 'If it was a gift, enter 0 for what you paid.'}
+            </p>
+          )}
+          {title.trim() && consoleName && (
+            <p className="value-help">
               <a href={priceLink({ title: title.trim(), console: consoleName, priceId })} target="_blank" rel="noreferrer">
                 Check the price on PriceCharting
               </a>
-            )}
-          </p>
-        </div>
-
-        {!wanted && (
-          <div className="field">
-            <label htmlFor="paid">
-              What you paid, in dollars <span>optional</span>
-            </label>
-            <input
-              id="paid"
-              ref={paidBox}
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              enterKeyHint="done"
-              placeholder="0.00"
-              value={paid}
-              onChange={(e) => setPaid(e.target.value)}
-            />
-            <p className="value-help">
-              {typeof valueCents === 'number' && typeof paidCents === 'number' ? `It's worth ${versusPaid(valueCents, paidCents)}.` : 'Enter 0 for a gift.'}
             </p>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="field">
           <label htmlFor="notes">
@@ -346,21 +345,16 @@ export function GameForm({ editing, draft, games, focus, onClose, onSaved, onDel
           <input id="notes" type="text" autoComplete="off" enterKeyHint="done" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
 
-        {error && (
-          <p className="problem" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="actions">
+        <div className="save-bar">
+          {error && (
+            <p className="problem" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit" className="primary">
             {editing ? 'Save changes' : 'Save'}
           </button>
-          {editing ? (
-            <button type="button" className="danger" onClick={() => void onDelete(editing)}>
-              Delete
-            </button>
-          ) : (
+          {!editing && (
             <button type="submit" className="secondary" value="more">
               Save and add another
             </button>

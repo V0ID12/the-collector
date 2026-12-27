@@ -72,34 +72,38 @@ export function Stats({ games, onOpen, onShowConsole, onAddPrices }: Props) {
       {history && most > 0 && (
         <>
           <h2>Value over time</h2>
-          {points.length > 1 ? (
-            <>
-              <p>{change(points[0], today)}</p>
-              <ValueChart points={points} />
-            </>
-          ) : (
-            <p>Tracking starts today at {formatMoney(today.value)}. Come back another day to see how it changes.</p>
-          )}
+          <div className="card">
+            {points.length > 1 ? (
+              <>
+                <p>{change(points[0], today)}</p>
+                <ValueChart points={points} />
+              </>
+            ) : (
+              <p>Tracking starts today at {formatMoney(today.value)}. Come back another day to see how it changes.</p>
+            )}
+          </div>
         </>
       )}
 
       <h2>What you paid</h2>
-      {bought === 0 ? (
-        <p>Nothing recorded yet. Tap a game in your collection to add what you paid, and you'll see here how that compares with its value.</p>
-      ) : (
-        <>
-          <p className="readout">
-            <strong>{formatMoney(paid)}</strong> for {countOf(bought)}
-          </p>
-          {compared.games > 0 && (
-            <p>
-              {compared.games < bought ? `The ${compared.games} with a value ${compared.games === 1 ? 'is' : 'are'}` : compared.games === 1 ? "It's" : "They're"} worth {formatMoney(compared.value)} now,{' '}
-              {versusPaid(compared.value, compared.paid)} for {compared.games === 1 ? 'it' : 'them'}.
+      <div className="card">
+        {bought === 0 ? (
+          <p>Nothing recorded yet. Tap a game in your collection to add what you paid, and you'll see here how that compares with its value.</p>
+        ) : (
+          <>
+            <p className="readout">
+              <strong>{formatMoney(paid)}</strong> for {countOf(bought)}
             </p>
-          )}
-          {bought < games.length && <p>The other {countOf(games.length - bought)} {games.length - bought === 1 ? "isn't" : "aren't"} included, because what you paid isn't recorded.</p>}
-        </>
-      )}
+            {compared.games > 0 && (
+              <p>
+                {compared.games < bought ? `The ${compared.games} with a value ${compared.games === 1 ? 'is' : 'are'}` : compared.games === 1 ? "It's" : "They're"} worth {formatMoney(compared.value)} now,{' '}
+                {versusPaid(compared.value, compared.paid)} for {compared.games === 1 ? 'it' : 'them'}.
+              </p>
+            )}
+            {bought < games.length && <p>The other {countOf(games.length - bought)} {games.length - bought === 1 ? "isn't" : "aren't"} included, because what you paid isn't recorded.</p>}
+          </>
+        )}
+      </div>
 
       {top.length > 0 && (
         <>

@@ -29,10 +29,6 @@ export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) 
 
   return (
     <section>
-      <p className="price-intro">Tap a game to look it up, then save the price for its condition.</p>
-      <button type="button" className="secondary load-prices" onClick={() => picker.current?.click()}>
-        Load a price file
-      </button>
       <input
         ref={picker}
         type="file"
@@ -45,11 +41,6 @@ export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) 
           if (file) onLoadFile(file).catch((problem) => setError(problem instanceof Error ? problem.message : "Those prices couldn't be loaded."))
         }}
       />
-      {error && (
-        <p className="problem price-intro" role="alert">
-          {error}
-        </p>
-      )}
       <div className="filters" role="group" aria-label="Order">
         {ORDERS.map((o) => (
           <button key={o.order} type="button" aria-pressed={o.order === order} onClick={() => onOrder(o.order)}>
@@ -58,6 +49,17 @@ export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) 
           </button>
         ))}
       </div>
+      <div className="price-head">
+        <p>{listed.length > 0 && 'Tap a game to update its price.'}</p>
+        <button type="button" className="quiet" onClick={() => picker.current?.click()}>
+          Load a price file
+        </button>
+      </div>
+      {error && (
+        <p className="problem price-intro" role="alert">
+          {error}
+        </p>
+      )}
       {listed.length === 0 && <p className="price-intro">{ORDERS.find((o) => o.order === order)!.empty}</p>}
       <ul className="games">
         {listed.map((g) => {
@@ -115,10 +117,10 @@ function PriceCheck({ game, onSave }: { game: Game; onSave: (cents: number) => P
 
   return (
     <form className="price-check" onSubmit={save} noValidate>
-      <a className="secondary" href={priceLink(game)} target="_blank" rel="noreferrer">
+      <a href={priceLink(game)} target="_blank" rel="noreferrer">
         Look up on PriceCharting
       </a>
-      <a className="secondary" href={soldLink(game)} target="_blank" rel="noreferrer">
+      <a href={soldLink(game)} target="_blank" rel="noreferrer">
         See recent eBay sales
       </a>
       <label htmlFor="price">Price in dollars</label>

@@ -221,7 +221,7 @@ export function QuickAdd({ startConsole, games, onClose, onAdded }: Props) {
           </div>
         )}
 
-        <div className="quick-save">
+        <div className="save-bar">
           {error && (
             <p className="problem" role="alert">
               {error}

@@ -322,7 +322,7 @@ export function App() {
                     )}
                   </div>
                 )}
-                {view === 'own' && !showingSpares && (
+                {!showingSpares && (
                   <button type="button" className="show-as" aria-label={asList ? 'Show as covers' : 'Show as a list'} onClick={() => showAs(!asList)}>
                     <Icon name={asList ? 'games' : 'list'} />
                   </button>
@@ -337,8 +337,13 @@ export function App() {
                   <h2>
                     {s.name} <span>{summarize(s.list)}</span>
                   </h2>
-                  {view === 'own' && !asList ? (
-                    <GameGrid console={s.name} groups={copies.filter(([g]) => g.console === s.name)} onOpen={openGame} />
+                  {!asList ? (
+                    <GameGrid
+                      console={s.name}
+                      groups={view === 'want' ? s.list.map((g) => [g]) : copies.filter(([g]) => g.console === s.name)}
+                      onOpen={openGame}
+                      onGotIt={gotIt}
+                    />
                   ) : (
                     <GameList games={s.list} onOpen={openGame} onGotIt={gotIt} />
                   )}
@@ -465,7 +470,6 @@ export function App() {
               }
             }
           }}
-          onDelete={remove}
         />
       )}
     </>
