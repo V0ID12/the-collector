@@ -11,7 +11,8 @@ const UNWANTED = /\((?:[^)]*\b)?(?:beta|proto|prototype|demo|sample|hack|pirate|
 function rank(name) {
   const region = /\(([^)]*)\)/.exec(name)?.[1] ?? ''
   const place = /USA/.test(region) ? 0 : /World/.test(region) ? 1 : /Europe|Australia|United Kingdom/.test(region) ? 2 : 3
-  return place * 100 + (name.match(/\(/g)?.length ?? 0)
+  // A later revision of the box is only used when there's no plain one from the same place.
+  return place * 100 + (/\(Rev /.test(name) ? 50 : 0) + (name.match(/\(/g)?.length ?? 0)
 }
 
 async function list([slug, repo]) {
@@ -24,7 +25,7 @@ async function list([slug, repo]) {
     // Skip links to other files (mode 120000), modified games, and names with a release date instead of a region.
     if (file.mode === '120000' || !file.path.endsWith('.png') || file.size < 1000) continue
     const name = file.path.slice(0, -4)
-    if (name.includes('[') || UNWANTED.test(name) || /\((?:19|20)\d\d[-)]/.test(name) || /\bRev (?:PRG)?\d|\bRedux\b/.test(name)) continue
+    if (name.includes('[') || UNWANTED.test(name) || /\((?:19|20)\d\d[-)]/.test(name) || /^[^(]*\bRev (?:PRG)?\d|\bRedux\b/.test(name)) continue
     const title = name.replace(/\s*\(.*$/, '').toLowerCase()
     if (!best.has(title) || rank(name) < rank(best.get(title))) best.set(title, name)
   }

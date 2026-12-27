@@ -26,9 +26,11 @@ function keyWords(text: string): string[] {
 const canon = (word: string) => ROMAN[word] ?? word
 const initials = (all: string[]) => all.map((w) => (/^\d+$/.test(canon(w)) ? canon(w) : w[0])).join('')
 
+/** Equal for two spellings of the same title. */
+export const titleKey = (title: string) => keyWords(title).map(canon).join('')
+
 export function sameTitle(a: string, b: string): boolean {
-  const key = (t: string) => keyWords(t).map(canon).join('')
-  return key(a) !== '' && key(a) === key(b)
+  return titleKey(a) !== '' && titleKey(a) === titleKey(b)
 }
 
 /** Does the title contain what was typed, allowing for punctuation, spacing, numerals and initials? */

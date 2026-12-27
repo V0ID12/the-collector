@@ -19,6 +19,7 @@ npm run dev
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format
 - `src/prices.ts`, `src/PriceList.tsx`: the Prices tab, which lists the games to check first
+- `src/checklist.ts`, `src/QuickAdd.tsx`: Quick add, for ticking off many games at once
 - `src/priceFile.ts`: price files, which update many prices at once and nothing else
 - `src/reminder.ts`: when to remind that games aren't backed up
 - `src/App.tsx`, `src/GameForm.tsx`, `src/BackupPanel.tsx`: the screens

@@ -7,7 +7,7 @@ export interface Suggestion {
   cover: string
 }
 
-interface TitleList {
+export interface TitleList {
   console: string
   repo: string
   names: string[]
@@ -32,7 +32,7 @@ function regionRank(name: string): number {
 
 const parsed = new WeakMap<string[], { name: string; title: string; rank: number }[]>()
 
-function entries(names: string[]) {
+export function entries(names: string[]) {
   let list = parsed.get(names)
   if (!list) {
     // Names with no region are nearly all fan-made versions.

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
 import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
-import { db, loadPrices, markOwned, recordPrice } from './db'
+import { db, loadPrices, markOwned, recordPrice, undoAddMany } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
 import { parsePrices } from './priceFile'
 import { PriceList } from './PriceList'
+import { QuickAdd } from './QuickAdd'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
@@ -41,6 +42,7 @@ export function App() {
   const [view, setView] = useState<'own' | 'want' | 'price'>('own')
   const [chosenConsole, setChosenConsole] = useState('')
   const [form, setForm] = useState<{ editing?: Game; draft: Draft } | null>(null)
+  const [quickAdding, setQuickAdding] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const searchBox = useRef<HTMLInputElement>(null)
 
@@ -259,13 +261,32 @@ export function App() {
             )}
           </div>
         )}
-        <button type="button" className="primary add" onClick={() => openNew(typed && !own.exact.length && !want.exact.length ? typed : '', addingWanted)}>
-          {addingWanted ? 'Add to wishlist' : 'Add a game'}
-        </button>
+        <div className="dock-buttons">
+          <button type="button" className="primary add" onClick={() => openNew(typed && !own.exact.length && !want.exact.length ? typed : '', addingWanted)}>
+            {addingWanted ? 'Add to wishlist' : 'Add a game'}
+          </button>
+          {!typed && view === 'own' && (
+            <button type="button" className="secondary add" onClick={() => setQuickAdding(true)}>
+              Quick add
+            </button>
+          )}
+        </div>
       </div>
       <p className="sr-only" role="status">
         {toast?.message}
       </p>
+
+      {quickAdding && (
+        <QuickAdd
+          startConsole={activeConsole}
+          games={games}
+          onClose={() => setQuickAdding(false)}
+          onAdded={(result) => {
+            setQuickAdding(false)
+            setToast({ message: `Added ${countOf(result.count)}`, undo: () => void undoAddMany(result).then(() => setToast(null)) })
+          }}
+        />
+      )}
 
       {form && (
         <GameForm

@@ -1,7 +1,7 @@
 import { COVER_REPOS } from './coverRepos'
 import { db } from './db'
 import { rankCovers } from './match'
-import { suggestTitles, type Suggestion } from './suggest'
+import { suggestTitles, type Suggestion, type TitleList } from './suggest'
 
 /** Height of the saved picture: sharp in the form, and about 20 KB instead of 400. */
 const SAVED_HEIGHT = 360
@@ -49,6 +49,12 @@ export async function findCovers(title: string, console: string): Promise<{ ids:
   const [slug, repo] = source
   const { names, sure } = rankCovers(title, await coverNames(slug))
   return { ids: names.slice(0, 7).map((name) => `${repo}/${name}`), sure }
+}
+
+/** Every known title for a console. Rejects when offline and the list isn't saved yet. */
+export async function titleList(console: string): Promise<TitleList> {
+  const [slug, repo] = COVER_REPOS[console]
+  return { console, repo, names: await coverNames(slug) }
 }
 
 /** Titles to offer while typing, from the given consoles. Lists that can't be loaded are left out. */
