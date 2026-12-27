@@ -13,6 +13,8 @@ import { PriceList } from './PriceList'
 import type { PriceOrder } from './prices'
 import { QuickAdd } from './QuickAdd'
 import { Stats } from './StatsPage'
+import { SpareList } from './SpareList'
+import { findDuplicates } from './spares'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
@@ -20,6 +22,9 @@ interface Toast {
   message: string
   undo?: () => void
 }
+
+/** Stands in for a console name in the filters. Real names never start with a space. */
+const SPARES = ' spares'
 
 const countOf = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
 
@@ -95,6 +100,8 @@ export function App() {
 
   // Deleting a console's last game must not leave an invisible filter behind.
   const activeConsole = shelves.some((s) => s.name === chosenConsole) ? chosenConsole : ''
+  const duplicates = useMemo(() => findDuplicates(owned), [owned])
+  const showingSpares = view === 'own' && chosenConsole === SPARES && duplicates.length > 0
   const typed = query.trim()
   const own = useMemo(() => search(owned, typed), [owned, typed])
   const want = useMemo(() => search(wanted, typed), [wanted, typed])
@@ -248,11 +255,16 @@ export function App() {
                 </p>
               </section>
             )}
-            {listing && shelves.length > 1 && (
-              <div className="filters" role="group" aria-label="Show one console">
-                <button type="button" aria-pressed={!activeConsole} onClick={() => setChosenConsole('')}>
+            {listing && (shelves.length > 1 || (view === 'own' && duplicates.length > 0)) && (
+              <div className="filters" role="group" aria-label="Filter">
+                <button type="button" aria-pressed={!activeConsole && !showingSpares} onClick={() => setChosenConsole('')}>
                   All
                 </button>
+                {view === 'own' && duplicates.length > 0 && (
+                  <button type="button" aria-pressed={showingSpares} onClick={() => setChosenConsole(SPARES)}>
+                    Spares <span>{duplicates.reduce((sum, d) => sum + d.spares.length, 0)}</span>
+                  </button>
+                )}
                 {shelves.map((s) => (
                   <button key={s.name} type="button" aria-pressed={activeConsole === s.name} onClick={() => setChosenConsole(s.name)}>
                     {s.name} <span>{s.list.length}</span>
@@ -260,7 +272,8 @@ export function App() {
                 ))}
               </div>
             )}
-            {(listing ? shelves : [])
+            {showingSpares && <SpareList duplicates={duplicates} onOpen={openGame} />}
+            {(listing && !showingSpares ? shelves : [])
               .filter((s) => !activeConsole || s.name === activeConsole)
               .map((s) => (
                 <section key={s.name} className="shelf">

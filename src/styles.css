@@ -122,11 +122,11 @@ main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 }
 .spine:focus-visible { outline-offset: -3px; }
 @media (hover: hover) { .spine:hover .title { text-decoration: underline; text-underline-offset: 3px; } }
-.spine[data-maker='Nintendo'] { --maker: var(--nintendo); }
-.spine[data-maker='PlayStation'] { --maker: var(--playstation); }
-.spine[data-maker='Xbox'] { --maker: var(--xbox); }
-.spine[data-maker='Sega'] { --maker: var(--sega); }
-.spine[data-maker='Atari'] { --maker: var(--atari); }
+:is(.spine, .copies)[data-maker='Nintendo'] { --maker: var(--nintendo); }
+:is(.spine, .copies)[data-maker='PlayStation'] { --maker: var(--playstation); }
+:is(.spine, .copies)[data-maker='Xbox'] { --maker: var(--xbox); }
+:is(.spine, .copies)[data-maker='Sega'] { --maker: var(--sega); }
+:is(.spine, .copies)[data-maker='Atari'] { --maker: var(--atari); }
 .cover { flex: none; display: grid; place-items: center; width: 2.75rem; height: 3.25rem; background: var(--plastic); border-radius: 2px; overflow: hidden; }
 .cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .spine-text { flex: 1; min-width: 0; }
@@ -147,6 +147,20 @@ main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 .price-entry { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .price-entry input { min-width: 0; height: 3rem; padding: 0 0.875rem; background: var(--plastic); border: 1px solid var(--ink-soft); border-radius: 6px; }
 .price-check .problem { margin: 0; }
+
+.spare-total { font-size: 1.125rem; font-weight: 700; }
+.games .copies { display: block; background: var(--label); border-left: 8px solid var(--maker, var(--others)); border-radius: 3px; }
+.copies-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.375rem 0.875rem 0.375rem 0.5rem; }
+.copies-head h2 { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 700; font-stretch: 85%; line-height: 1.25; overflow-wrap: anywhere; }
+.copies-head > span:last-child { flex: none; max-width: 40%; font-size: 0.9375rem; font-weight: 650; overflow-wrap: anywhere; }
+.games .copies li { display: block; }
+.copies button { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.75rem; padding: 0.375rem 0.875rem 0.375rem 0.5rem; text-align: left; background: none; border: 0; border-top: 1px solid var(--edge); }
+.copies button:focus-visible { outline-offset: -3px; }
+.copies .tag { flex: none; width: 2.75rem; font-size: 0.9375rem; font-weight: 650; }
+.copies .tag.keep { color: var(--have); }
+.copies .copy { flex: 1; min-width: 0; }
+.copies .value { flex: none; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .copies button:hover .copy { text-decoration: underline; text-underline-offset: 3px; } }
 
 .stats { margin-bottom: 1.75rem; }
 .stats > p { color: var(--ink-soft); }
