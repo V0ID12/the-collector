@@ -12,10 +12,10 @@ const bestFirst = (a: Game, b: Game) => rank(b) - rank(a) || (b.value ?? -1) - (
 const total = (games: Game[]) => games.reduce((sum, g) => sum + (g.value ?? 0), 0)
 
 /**
- * Games owned more than once on the same console, most valuable spares first. Copies match on title, or on
+ * Puts copies of the same game on the same console together, best copy first. They match on title, or on
  * box art when the title was written differently. Different PriceCharting numbers mean different editions.
  */
-export function findDuplicates(owned: Game[]): Duplicate[] {
+export function groupCopies(owned: Game[]): Game[][] {
   const groups = new Map<string, Game[][]>()
   const all: Game[][] = []
   for (const g of owned) {
@@ -30,11 +30,13 @@ export function findDuplicates(owned: Game[]): Duplicate[] {
       if (!known.includes(group)) groups.set(k, [...known, group])
     }
   }
-  return all
+  return all.map((group) => group.sort(bestFirst))
+}
+
+/** Games owned more than once, most valuable spares first. */
+export function findDuplicates(owned: Game[]): Duplicate[] {
+  return groupCopies(owned)
     .filter((group) => group.length > 1)
-    .map((group) => {
-      const [keep, ...spares] = group.sort(bestFirst)
-      return { keep, spares }
-    })
+    .map(([keep, ...spares]) => ({ keep, spares }))
     .sort((a, b) => total(b.spares) - total(a.spares) || compareTitles(a.keep, b.keep))
 }

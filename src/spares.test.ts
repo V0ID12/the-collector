@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Game } from './games'
-import { findDuplicates } from './spares'
+import { findDuplicates, groupCopies } from './spares'
 
 const game = (id: string, title: string, over: Partial<Game> = {}): Game => ({
   id, title, console: 'NES', condition: 'Game only', notes: '', createdAt: 1, updatedAt: 1, ...over,
@@ -29,4 +29,8 @@ it('does not call different games spares', () => {
     game('gold', 'Zelda', { priceId: '1', cover: 'r/z' }), game('gray', 'Zelda', { priceId: '2', cover: 'r/z' }),
     game('sym1', '???'), game('sym2', '!!!'),
   ])).toEqual([])
+})
+it('groups every game once, with single copies on their own', () => {
+  const groups = groupCopies([game('a', 'Contra'), game('b', 'Tetris'), game('c', 'Contra', { condition: 'Complete' }), game('d', 'Contra', { console: 'Arcade' })])
+  expect(groups.map((g) => g.map((x) => x.id))).toEqual([['c', 'a'], ['b'], ['d']])
 })

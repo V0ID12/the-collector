@@ -22,7 +22,7 @@ export function SpareList({ duplicates, onOpen }: Props) {
       </p>
       <p className="price-intro">
         {worth > 0 && unpriced > 0 && `${unpriced} ${unpriced === 1 ? 'has' : 'have'} no price yet. `}
-        The copy to keep is the one in the best condition, or the most valuable if they match. When you sell or trade one, tap it and choose Delete.
+        The copy to keep is the one in the best condition, or the most valuable if they match. When you sell or trade one, tap it and choose Delete this copy.
       </p>
       <ul className="games">
         {duplicates.map(({ keep, spares }) => (

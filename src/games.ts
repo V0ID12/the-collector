@@ -40,6 +40,13 @@ export function makerOf(name: string): string {
   return Object.keys(CONSOLES).find((maker) => CONSOLES[maker].includes(name)) ?? 'Others'
 }
 
+const SQUARE = ['PS1', 'Game Boy', 'Game Boy Color', 'Game Boy Advance', 'Nintendo DS', 'Virtual Boy', 'Dreamcast', 'TurboGrafx-16']
+
+/** The shape most of a console's boxes have. */
+export function boxShape(console: string): 'tall' | 'square' | 'wide' {
+  return console === 'SNES' || console === 'N64' ? 'wide' : SQUARE.includes(console) ? 'square' : 'tall'
+}
+
 /** Built-in consoles in release-family order, then the user's own alphabetically. */
 export function compareConsoles(a: string, b: string): number {
   const rank = (name: string) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length)

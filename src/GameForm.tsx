@@ -8,6 +8,9 @@ import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Cond
 import { sameTitle } from './match'
 import { formatMoney, parseMoney, priceLink, versusPaid } from './money'
 
+/** Where to start in the form. */
+export type Focus = 'amount' | 'paid'
+
 export type Draft = Pick<Game, 'title' | 'console'> & Partial<Game>
 
 const OTHER = '__other__'
@@ -16,16 +19,16 @@ interface Props {
   editing?: Game
   draft: Draft
   games: Game[]
-  /** Start at the price paid, for a game that was just bought. */
-  askPaid?: boolean
+  focus?: Focus
   onClose: () => void
   onSaved: (game: Game, addMore: boolean) => void
   onDelete: (game: Game) => Promise<void>
 }
 
-export function GameForm({ editing, draft, games, askPaid, onClose, onSaved, onDelete }: Props) {
+export function GameForm({ editing, draft, games, focus, onClose, onSaved, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleBox = useRef<HTMLInputElement>(null)
+  const amountBox = useRef<HTMLInputElement>(null)
   const paidBox = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState(draft.title)
   const [picked, setPicked] = useState(draft.console)
@@ -46,9 +49,9 @@ export function GameForm({ editing, draft, games, askPaid, onClose, onSaved, onD
 
   useEffect(() => {
     dialog.current?.showModal()
-    if (askPaid) paidBox.current?.focus()
+    if (focus) (focus === 'paid' ? paidBox : amountBox).current?.select()
     else if (!editing) titleBox.current?.focus()
-  }, [editing, askPaid])
+  }, [editing, focus])
 
   const builtIn = Object.values(CONSOLES).flat()
   const inUse = [...new Set([...games.map((g) => g.console), draft.console])].filter(Boolean)
@@ -291,6 +294,7 @@ export function GameForm({ editing, draft, games, askPaid, onClose, onSaved, onD
           </label>
           <input
             id="amount"
+            ref={amountBox}
             type="text"
             inputMode="decimal"
             autoComplete="off"

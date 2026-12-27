@@ -5,8 +5,10 @@ import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
 import { db, loadPrices, markOwned, recordHistory, recordPrice, undoAddMany } from './db'
 import { Drawer } from './Drawer'
-import { GameForm, type Draft } from './GameForm'
+import { GameForm, type Draft, type Focus } from './GameForm'
+import { GameGrid } from './GameGrid'
 import { GameList } from './GameList'
+import { GamePage } from './GamePage'
 import { compareConsoles, compareTitles, type Game } from './games'
 import { Icon } from './Icon'
 import { search, type SearchResult } from './match'
@@ -17,7 +19,7 @@ import type { PriceOrder } from './prices'
 import { QuickAdd } from './QuickAdd'
 import { Stats } from './StatsPage'
 import { SpareList } from './SpareList'
-import { findDuplicates } from './spares'
+import { findDuplicates, groupCopies } from './spares'
 import { TabBar, type View } from './TabBar'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
@@ -55,7 +57,10 @@ export function App() {
   const [view, setView] = useState<View>('own')
   const [priceOrder, setPriceOrder] = useState<PriceOrder>('oldest')
   const [chosenConsole, setChosenConsole] = useState('')
-  const [form, setForm] = useState<{ editing?: Game; draft: Draft; askPaid?: boolean } | null>(null)
+  const [form, setForm] = useState<{ editing?: Game; draft: Draft; focus?: Focus } | null>(null)
+  /** The game whose page is open. */
+  const [page, setPage] = useState<{ id: string; saved?: boolean } | null>(null)
+  const [asList, setAsList] = useState(() => localStorage.getItem('show-as') === 'list')
   const [quickAdding, setQuickAdding] = useState(false)
   const [drawer, setDrawer] = useState<'' | 'menu' | 'add'>('')
   const [toast, setToast] = useState<Toast | null>(null)
@@ -111,6 +116,8 @@ export function App() {
   // Deleting a console's last game must not leave an invisible filter behind.
   const activeConsole = shelves.some((s) => s.name === chosenConsole) ? chosenConsole : ''
   const duplicates = useMemo(() => findDuplicates(owned), [owned])
+  const copies = useMemo(() => groupCopies(owned).sort(([a], [b]) => compareTitles(a, b)), [owned])
+  const pageGame = page && games.find((g) => g.id === page.id)
   const showingSpares = view === 'own' && chosenConsole === SPARES && duplicates.length > 0
   const typed = query.trim()
 
@@ -146,7 +153,13 @@ export function App() {
       setForm({ draft: { title, console: activeConsole || localStorage.getItem('last-console') || '', ...(wanted && { wanted }) } }),
     [activeConsole],
   )
-  const openGame = useCallback((game: Game) => setForm({ editing: game, draft: game }), [])
+  const openGame = useCallback((game: Game) => setPage({ id: game.id }), [])
+  const addCopy = (game: Game) => setForm({ draft: { title: game.title, console: game.console } })
+
+  function showAs(list: boolean) {
+    localStorage.setItem('show-as', list ? 'list' : 'covers')
+    setAsList(list)
+  }
 
   /** From the Add button. A title that was just searched for and not found is probably the one to add. */
   function addNew(wanted: boolean) {
@@ -157,12 +170,14 @@ export function App() {
   async function remove(game: Game) {
     await db.games.delete(game.id)
     setForm(null)
+    setPage(null)
     setToast({ message: `Deleted ${game.title}`, undo: () => void db.games.put(game).then(() => setToast(null)) })
   }
 
   async function gotIt(game: Game) {
     await markOwned(game.id)
     const bought = await db.games.get(game.id)
+    setPage(null)
     setToast({
       message: `${game.title} is now in your collection`,
       undo: () => void db.games.put(game).then(() => setToast(null)),
@@ -170,7 +185,7 @@ export function App() {
         label: 'Add price paid',
         run: () => {
           setToast(null)
-          setForm({ editing: bought, draft: bought, askPaid: true })
+          setForm({ editing: bought, draft: bought, focus: 'paid' })
         },
       },
     })
@@ -255,7 +270,7 @@ export function App() {
         {!typed && !loaded.failed && backup.due && <BackupReminder backup={backup} />}
 
         {typed ? (
-          <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} onAddCopy={(game) => setForm({ draft: { title: game.title, console: game.console } })} />
+          <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} onAddCopy={addCopy} />
         ) : (
           <>
             {view === 'price' && owned.length > 0 && <PriceList games={owned} order={priceOrder} onOrder={setPriceOrder} onSave={savePrice} onLoadFile={loadPriceFile} />}
@@ -288,21 +303,30 @@ export function App() {
                 )}
               </section>
             )}
-            {listing && (shelves.length > 1 || (view === 'own' && duplicates.length > 0)) && (
-              <div className="filters" role="group" aria-label="Filter">
-                <button type="button" aria-pressed={!activeConsole && !showingSpares} onClick={() => setChosenConsole('')}>
-                  All
-                </button>
-                {view === 'own' && duplicates.length > 0 && (
-                  <button type="button" aria-pressed={showingSpares} onClick={() => setChosenConsole(SPARES)}>
-                    Spares <span>{duplicates.reduce((sum, d) => sum + d.spares.length, 0)}</span>
+            {listing && shelves.length > 0 && (
+              <div className="list-head">
+                {(shelves.length > 1 || (view === 'own' && duplicates.length > 0)) && (
+                  <div className="filters" role="group" aria-label="Filter">
+                    <button type="button" aria-pressed={!activeConsole && !showingSpares} onClick={() => setChosenConsole('')}>
+                      All
+                    </button>
+                    {shelves.map((s) => (
+                      <button key={s.name} type="button" aria-pressed={activeConsole === s.name} onClick={() => setChosenConsole(s.name)}>
+                        {s.name} <span>{s.list.length}</span>
+                      </button>
+                    ))}
+                    {view === 'own' && duplicates.length > 0 && (
+                      <button type="button" aria-pressed={showingSpares} onClick={() => setChosenConsole(SPARES)}>
+                        Spares <span>{duplicates.reduce((sum, d) => sum + d.spares.length, 0)}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {view === 'own' && !showingSpares && (
+                  <button type="button" className="show-as" aria-label={asList ? 'Show as covers' : 'Show as a list'} onClick={() => showAs(!asList)}>
+                    <Icon name={asList ? 'games' : 'list'} />
                   </button>
                 )}
-                {shelves.map((s) => (
-                  <button key={s.name} type="button" aria-pressed={activeConsole === s.name} onClick={() => setChosenConsole(s.name)}>
-                    {s.name} <span>{s.list.length}</span>
-                  </button>
-                ))}
               </div>
             )}
             {showingSpares && <SpareList duplicates={duplicates} onOpen={openGame} />}
@@ -313,12 +337,15 @@ export function App() {
                   <h2>
                     {s.name} <span>{summarize(s.list)}</span>
                   </h2>
-                  <GameList games={s.list} onOpen={openGame} onGotIt={gotIt} />
+                  {view === 'own' && !asList ? (
+                    <GameGrid console={s.name} groups={copies.filter(([g]) => g.console === s.name)} onOpen={openGame} />
+                  ) : (
+                    <GameList games={s.list} onOpen={openGame} onGotIt={gotIt} />
+                  )}
                 </section>
               ))}
           </>
         )}
-
       </main>
 
       <div className="dock">
@@ -397,17 +424,38 @@ export function App() {
         />
       )}
 
+      {page && pageGame && (
+        <GamePage
+          game={pageGame}
+          copies={copies.find((group) => group.includes(pageGame)) ?? []}
+          saved={!!page.saved}
+          onShow={openGame}
+          onEdit={(game, focus) => {
+            setPage({ id: game.id })
+            setForm({ editing: game, draft: game, focus })
+          }}
+          onAddCopy={addCopy}
+          onGotIt={(game) => void gotIt(game)}
+          onDelete={(game) => void remove(game)}
+          onClose={() => setPage(null)}
+        />
+      )}
+
       {form && (
         <GameForm
           key={form.editing?.id ?? 'new'}
           editing={form.editing}
           draft={form.draft}
           games={games}
-          askPaid={form.askPaid}
+          focus={form.focus}
           onClose={() => setForm(null)}
           onSaved={(game, more) => {
             // While adding several, the form shows its own confirmation; a toast would sit behind it.
-            if (!more) {
+            if (!more && form.editing && page) {
+              setPage({ id: game.id, saved: true }) // Its page shows the change; a message would be hidden behind it.
+              setForm(null)
+            } else if (!more) {
+              setPage(null)
               setToast({ message: form.editing ? `Saved ${game.title}` : `Added ${game.title} (${game.console})${game.wanted ? ' to your wishlist' : ''}` })
               setForm(null)
               // The search was for this game, and it's answered now.
