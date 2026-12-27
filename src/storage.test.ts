@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parse, serialize } from './backup'
-import { db, mergeGames } from './db'
+import { db, markOwned, mergeGames } from './db'
 import { formatMoney, parseMoney, priceLink } from './money'
 import { compareConsoles, compareTitles, resolveConsole, type Game } from './games'
 
@@ -16,15 +16,34 @@ describe('backup', () => {
     const full = game({ id: 'b', cover: 'Nintendo_-_NES/Contra (USA)', value: 3925, valuedAt: 7, priceId: '12139' })
     expect(parse(serialize([game(), full, game({ id: 'c', cover: '' })]))).toEqual([game(), full, game({ id: 'c', cover: '' })])
   })
-  it('still reads backups from before covers and values', () =>
-    expect(parse(serialize([game()]).replace('"version": 2', '"version": 1'))).toEqual([game()]))
+  it('keeps wanted games on the wishlist', () => {
+    const wanted = game({ condition: '', wanted: true, maxPrice: 4000 })
+    expect(parse(serialize([wanted]))).toEqual([wanted])
+  })
+  it.each([1, 2])('still reads version %i backups', (version) => {
+    const old = serialize([game()]).replace('"version": 3', `"version": ${version}`)
+    expect(old).toContain(`"version": ${version}`)
+    expect(parse(old)).toEqual([game()])
+  })
   it('ignores unusable covers and values', () =>
-    expect(parse(serialize([game({ cover: '../../x/y', value: -5 })]))).toEqual([game()]))
+    expect(parse(serialize([game({ cover: '../../x/y', value: -5, maxPrice: -1, wanted: 'no' as never })]))).toEqual([game()]))
   it.each(['nope', 'null', '[]', '{}', '{"app":"other","version":1,"games":[]}'])('rejects %s', (text) =>
     expect(() => parse(text)).toThrow("isn't a Collector backup"))
   it('rejects a damaged game rather than restoring part of a file', () =>
     expect(() => parse(serialize([game(), { ...game(), title: '' }]))).toThrow('Game 2'))
-  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":3,"games":[]}')).toThrow('newer version'))
+  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":4,"games":[]}')).toThrow('newer version'))
+})
+
+describe('buying a wanted game', () => {
+  it('moves it to the collection, and an older backup does not move it back', async () => {
+    const wanted = game({ condition: '', wanted: true, maxPrice: 4000 })
+    await db.games.add(wanted)
+    await markOwned('a')
+    const now = await db.games.get('a')
+    expect(now).toEqual({ ...game({ condition: '' }), updatedAt: now!.updatedAt })
+    expect(now).not.toHaveProperty('wanted')
+    expect(await mergeGames([wanted])).toEqual({ added: 0, updated: 0 })
+  })
 })
 
 describe('restore', () => {

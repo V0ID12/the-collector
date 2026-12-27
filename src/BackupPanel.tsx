@@ -32,7 +32,7 @@ export function BackupPanel({ games, onDone }: { games: Game[]; onDone: (message
     <section className="backup">
       <h2>Backup</h2>
       <p>
-        Your games are stored only in this browser on this device.{' '}
+        Your collection and wishlist are stored only in this browser on this device.{' '}
         {games.length > 0 &&
           (unsaved > 0 ? (
             <strong>

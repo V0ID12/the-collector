@@ -1,8 +1,11 @@
 import { CONDITIONS, type Condition, type Game } from './games'
 
 const APP = 'the-collector'
-/** 2 added covers and values. An app that only knows 1 refuses the file rather than silently dropping them. */
-const VERSION = 2
+/**
+ * 2 added covers and values, 3 added the wishlist. An older app refuses a newer file, rather than
+ * dropping what it doesn't know or counting wanted games as owned.
+ */
+const VERSION = 3
 
 export function serialize(games: Game[]): string {
   return JSON.stringify({ app: APP, version: VERSION, exportedAt: new Date().toISOString(), games }, null, 2)
@@ -20,7 +23,7 @@ export function parse(text: string): Game[] {
   if (file?.app !== APP || !Array.isArray(file.games)) {
     throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
   }
-  if (file.version !== 1 && file.version !== VERSION) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
+  if (![1, 2, VERSION].includes(file.version as number)) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
   return file.games.map((raw, i) => {
     const g = raw as Partial<Record<keyof Game, unknown>> | null
     const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
@@ -37,6 +40,8 @@ export function parse(text: string): Game[] {
       ...(Number.isSafeInteger(g.value) && (g.value as number) >= 0 && { value: g.value as number }),
       ...(Number.isFinite(g.valuedAt) && { valuedAt: g.valuedAt as number }),
       ...(typeof g.priceId === 'string' && { priceId: g.priceId }),
+      ...(g.wanted === true && { wanted: true as const }),
+      ...(Number.isSafeInteger(g.maxPrice) && (g.maxPrice as number) >= 0 && { maxPrice: g.maxPrice as number }),
       createdAt: g.createdAt as number,
       updatedAt: g.updatedAt as number,
     }

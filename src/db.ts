@@ -9,6 +9,11 @@ export const db = new Dexie('the-collector') as Dexie & {
 db.version(1).stores({ games: 'id' })
 db.version(2).stores({ games: 'id', covers: 'id' })
 
+/** A wanted game was bought: move it from the wishlist into the collection. */
+export async function markOwned(id: string): Promise<void> {
+  await db.games.update(id, { wanted: undefined, maxPrice: undefined, updatedAt: Date.now() })
+}
+
 /** Newest version of each game wins. Nothing in the collection is removed. */
 export async function mergeGames(incoming: Game[]): Promise<{ added: number; updated: number }> {
   return db.transaction('rw', db.games, async () => {

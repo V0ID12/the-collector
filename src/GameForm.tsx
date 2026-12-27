@@ -28,6 +28,8 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const [otherConsole, setOtherConsole] = useState('')
   const [condition, setCondition] = useState<Condition | ''>(draft.condition ?? '')
   const [notes, setNotes] = useState(draft.notes ?? '')
+  const [wanted, setWanted] = useState(draft.wanted ?? false)
+  const [maxPrice, setMaxPrice] = useState(draft.maxPrice === undefined ? '' : (draft.maxPrice / 100).toFixed(2))
   const [value, setValue] = useState(draft.value === undefined ? '' : (draft.value / 100).toFixed(2))
   /** The cover in use; undefined lets the app pick one for the title. */
   const [cover, setCover] = useState(draft.cover)
@@ -63,8 +65,11 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
 
   const shownCover = cover ?? (found.sure ? found.ids[0] : undefined)
   // Matching box art catches the same game logged under a shorter name, such as "Zelda Ocarina of Time".
-  const owned = games.filter((g) => g.id !== editing?.id && (sameTitle(g.title, title) || (!!shownCover && g.cover === shownCover)))
+  const sameGame = games.filter((g) => g.id !== editing?.id && (sameTitle(g.title, title) || (!!shownCover && g.cover === shownCover)))
+  const owned = sameGame.filter((g) => !g.wanted)
   const sameConsole = owned.filter((g) => g.console === consoleName)
+  /** Already wished for on this console: adding it updates that entry, or moves it to the collection. */
+  const wish = editing ? undefined : sameGame.find((g) => g.wanted && g.console === consoleName)
 
   // A different title or console is a different game, so its PriceCharting page no longer applies.
   const samePage = title.trim() === draft.title && consoleName === draft.console
@@ -83,22 +88,25 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
     const cleanTitle = title.trim().replace(/\s+/g, ' ')
     if (!cleanTitle) return setError('Enter the game title.')
     if (!consoleName) return setError('Choose a console.')
-    const cents = parseMoney(value)
+    const cents = wanted ? undefined : parseMoney(value)
     if (cents === null) return setError('Enter the value as an amount, such as 24.99.')
+    const limit = wanted ? parseMoney(maxPrice) : undefined
+    if (limit === null) return setError("Enter the most you'd pay as an amount, such as 24.99.")
 
     busy.current = true
     const now = Date.now()
     const game: Game = {
-      id: editing?.id ?? newId(),
+      id: editing?.id ?? wish?.id ?? newId(),
       title: cleanTitle,
       console: consoleName,
-      condition,
-      notes: notes.trim(),
+      condition: wanted ? '' : condition,
+      notes: notes.trim() || (wish?.notes ?? ''),
       cover: shownCover,
       value: cents,
       valuedAt: cents === undefined ? undefined : cents === editing?.value ? editing.valuedAt : now,
       priceId,
-      createdAt: editing?.createdAt ?? now,
+      ...(wanted && { wanted, maxPrice: limit ?? wish?.maxPrice }),
+      createdAt: editing?.createdAt ?? wish?.createdAt ?? now,
       updatedAt: now,
     }
     try {
@@ -118,11 +126,12 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
       setTitle('')
       setNotes('')
       setValue('')
+      setMaxPrice('')
       setCover(undefined)
       setChoosing(false)
       setError('')
       setPicked(consoleName)
-      setJustAdded(`${game.title} (${game.console})`)
+      setJustAdded(`${game.title} (${game.console})${wanted ? ' to your wishlist' : ''}`)
       titleBox.current?.focus()
     }
   }
@@ -142,6 +151,18 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
             Added {justAdded}
           </p>
         )}
+
+        <fieldset className="field">
+          <legend className="sr-only">Do you own it?</legend>
+          <div className="choices two">
+            {[false, true].map((choice) => (
+              <label key={String(choice)}>
+                <input type="radio" name="wanted" checked={wanted === choice} onChange={() => setWanted(choice)} />
+                <span>{choice ? 'Want it' : 'Own it'}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="field">
           <label htmlFor="title">Title</label>
@@ -164,8 +185,13 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
           {!editing && owned.length > 0 && (
             <p className="hint" role="status">
               {sameConsole.length
-                ? `You already have this on ${consoleName}. Saving adds another copy.`
+                ? `You already have this on ${consoleName}.${wanted ? '' : ' Saving adds another copy.'}`
                 : `You already have this on ${new Intl.ListFormat('en').format([...new Set(owned.map((g) => g.console))])}.`}
+            </p>
+          )}
+          {wish && (
+            <p className="hint wish" role="status">
+              This is on your wishlist for {consoleName}. {wanted ? 'Saving updates it.' : 'Saving moves it to your collection.'}
             </p>
           )}
         </div>
@@ -226,33 +252,44 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
           </div>
         )}
 
-        <fieldset className="field">
-          <legend>
-            Condition <span>optional</span>
-          </legend>
-          <div className="choices">
-            {CONDITIONS.map((c) => (
-              <label key={c}>
-                <input
-                  type="radio"
-                  name="condition"
-                  checked={condition === c}
-                  onChange={() => setCondition(c)}
-                  onClick={() => condition === c && setCondition('')}
-                />
-                <span>{c}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {!wanted && (
+          <fieldset className="field">
+            <legend>
+              Condition <span>optional</span>
+            </legend>
+            <div className="choices">
+              {CONDITIONS.map((c) => (
+                <label key={c}>
+                  <input
+                    type="radio"
+                    name="condition"
+                    checked={condition === c}
+                    onChange={() => setCondition(c)}
+                    onClick={() => condition === c && setCondition('')}
+                  />
+                  <span>{c}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <div className="field">
-          <label htmlFor="value">
-            Value in dollars <span>optional</span>
+          <label htmlFor="amount">
+            {wanted ? "Most you'd pay, in dollars" : 'Value in dollars'} <span>optional</span>
           </label>
-          <input id="value" type="text" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="0.00" value={value} onChange={(e) => setValue(e.target.value)} />
+          <input
+            id="amount"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder="0.00"
+            value={wanted ? maxPrice : value}
+            onChange={(e) => (wanted ? setMaxPrice : setValue)(e.target.value)}
+          />
           <p className="value-help">
-            {editing?.value !== undefined && editing.valuedAt !== undefined && (
+            {!wanted && editing?.value !== undefined && editing.valuedAt !== undefined && (
               <>
                 {formatMoney(editing.value)} as of {new Date(editing.valuedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}.{' '}
               </>

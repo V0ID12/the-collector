@@ -1,6 +1,6 @@
 # The Collector
 
-Log your retro games and check whether you already own one. Works offline and installs to a phone's home screen.
+Log your retro games, keep a wishlist, and check whether you already own a game. Works offline and installs to a phone's home screen.
 
 ## Run it
 
@@ -14,6 +14,7 @@ npm run dev
 ## Where things are
 
 - `src/match.ts`: decides whether what you typed matches a game you own
+- `src/verdict.ts`: words the answer: you have it, it's on your wishlist, or neither
 - `src/games.ts`: the game record, the console list and sorting
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format

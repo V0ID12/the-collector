@@ -14,6 +14,9 @@
   --yes: #17663e;
   --yes-ink: #fff;
   --have: #17663e;
+  --want: #80500a;
+  --want-ink: #fff;
+  --want-text: #80500a;
   --bad: #a3202c;
   --focus: #5442b0;
 
@@ -44,6 +47,8 @@
     --action-text: #b9adff;
     --yes: #1c7a4b;
     --have: #6fd6a0;
+    --want: #8a5a12;
+    --want-text: #f0bd6a;
     --bad: #ff9aa2;
     --focus: #b9adff;
     --playstation: #4a82e6;
@@ -86,6 +91,13 @@ input::placeholder { color: var(--ink-soft); opacity: 1; }
 
 main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 
+.views { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 1rem; border: 1px solid var(--ink-soft); border-radius: 6px; overflow: hidden; }
+.views button { min-height: 2.875rem; background: var(--label); border: 0; font-weight: 650; }
+.views button span { margin-left: 0.25rem; font-weight: 400; color: var(--ink-soft); }
+.views button[aria-pressed='true'] { background: var(--ink); color: var(--plastic); }
+.views button[aria-pressed='true'] span { color: inherit; }
+.views button:focus-visible { outline-offset: -4px; }
+
 .filters { display: flex; gap: 0.5rem; overflow-x: auto; margin: -0.25rem -1rem 1rem; padding: 0.25rem 1rem; scrollbar-width: none; }
 .filters button { flex: none; min-height: 2.75rem; padding: 0 0.875rem; background: none; border: 1px solid var(--edge); border-radius: 6px; font-weight: 600; }
 .filters button span { margin-left: 0.25rem; font-weight: 400; color: var(--ink-soft); }
@@ -98,9 +110,12 @@ main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 
 /* Each game reads like the end label of a cartridge or case on a shelf. */
 .games { display: grid; gap: 3px; }
+.games li { display: flex; gap: 3px; min-width: 0; }
+.got-it { flex: none; padding: 0 0.875rem; background: var(--label); border: 0; border-radius: 3px; color: var(--action-text); font-weight: 650; }
+.got-it:focus-visible { outline-offset: -3px; }
 .spine {
   display: flex; align-items: center; gap: 0.75rem;
-  width: 100%; min-height: 4rem; padding: 0.375rem 0.875rem 0.375rem 0.5rem; text-align: left;
+  flex: 1; min-width: 0; min-height: 4rem; padding: 0.375rem 0.875rem 0.375rem 0.5rem; text-align: left;
   background: var(--label); border: 0; border-left: 8px solid var(--maker, var(--others)); border-radius: 3px;
 }
 .spine:focus-visible { outline-offset: -3px; }
@@ -127,7 +142,11 @@ main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 .verdict h2 { font-size: 1.5rem; font-weight: 750; font-stretch: 88%; line-height: 1.2; }
 .verdict p { margin-top: 0.25rem; overflow-wrap: anywhere; }
 .verdict.owned { background: var(--yes); border-color: var(--yes); color: var(--yes-ink); }
+.verdict.wanted { background: var(--want); border-color: var(--want); color: var(--want-ink); }
 .verdict.missing { border-color: var(--ink); }
+
+.add-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.add-choices button { padding-inline: 0.5rem; }
 
 .empty { padding: 2rem 0 2.5rem; max-width: 32rem; }
 .empty h2 { font-size: 1.5rem; font-weight: 750; font-stretch: 88%; }
@@ -175,8 +194,10 @@ main > .problem { margin: 0 0 1rem; }
 .suggestions li[aria-selected='true'] { background: var(--ink); color: var(--plastic); }
 .suggestions .side { flex: none; font-size: 0.875rem; color: var(--ink-soft); }
 .suggestions .side.have { font-weight: 650; color: var(--have); }
+.suggestions .side.want { font-weight: 650; color: var(--want-text); }
 .suggestions li[aria-selected='true'] .side { color: inherit; }
 .hint { padding: 0.5rem 0.75rem; background: var(--yes); color: var(--yes-ink); border-radius: 6px; }
+.hint.wish { background: var(--want); color: var(--want-ink); }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .choices label { position: relative; }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -203,6 +224,6 @@ main > .problem { margin: 0 0 1rem; }
   .filters { flex-wrap: wrap; }
   .sheet { width: 30rem; height: fit-content; max-height: calc(100dvh - 3rem); margin: auto; border-radius: 10px; }
   .sheet form { padding: 1.25rem 1.5rem 1.5rem; }
-  .choices { grid-template-columns: repeat(4, 1fr); }
+  .choices:not(.two) { grid-template-columns: repeat(4, 1fr); }
   .actions { grid-template-columns: 1fr 1fr; }
 }

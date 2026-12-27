@@ -14,6 +14,10 @@ export interface Game {
   valuedAt?: number
   /** PriceCharting's number for the game, for a direct link. */
   priceId?: string
+  /** On the wishlist rather than in the collection. Such a game has no condition or value. */
+  wanted?: true
+  /** The most the user would pay for a wanted game, in cents. */
+  maxPrice?: number
   /** Milliseconds since 1970. `updatedAt` decides which version wins on restore. */
   createdAt: number
   updatedAt: number

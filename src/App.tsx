@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel } from './BackupPanel'
 import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
-import { db } from './db'
+import { db, markOwned } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
-import { search } from './match'
+import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
+import { decide } from './verdict'
 
 interface Toast {
   message: string
@@ -34,6 +35,7 @@ export function App() {
     }
   })
   const [query, setQuery] = useState('')
+  const [view, setView] = useState<'own' | 'want'>('own')
   const [chosenConsole, setChosenConsole] = useState('')
   const [form, setForm] = useState<{ editing?: Game; draft: Draft } | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -46,11 +48,13 @@ export function App() {
   }, [toast])
 
   const games = useMemo(() => loaded?.games ?? [], [loaded])
+  const owned = useMemo(() => games.filter((g) => !g.wanted), [games])
+  const wanted = useMemo(() => games.filter((g) => g.wanted), [games])
   const shelves = useMemo(() => {
     const byConsole = new Map<string, Game[]>()
-    for (const g of games) byConsole.set(g.console, [...(byConsole.get(g.console) ?? []), g])
+    for (const g of view === 'want' ? wanted : owned) byConsole.set(g.console, [...(byConsole.get(g.console) ?? []), g])
     return [...byConsole].sort(([a], [b]) => compareConsoles(a, b)).map(([name, list]) => ({ name, list: list.sort(compareTitles) }))
-  }, [games])
+  }, [view, wanted, owned])
 
   // Once the app has settled, save the title lists so suggestions work with no signal.
   useEffect(() => {
@@ -80,10 +84,13 @@ export function App() {
   // Deleting a console's last game must not leave an invisible filter behind.
   const activeConsole = shelves.some((s) => s.name === chosenConsole) ? chosenConsole : ''
   const typed = query.trim()
-  const results = useMemo(() => search(games, typed), [games, typed])
+  const own = useMemo(() => search(owned, typed), [owned, typed])
+  const want = useMemo(() => search(wanted, typed), [wanted, typed])
+  const addingWanted = !typed && view === 'want'
 
   const openNew = useCallback(
-    (title = '') => setForm({ draft: { title, console: activeConsole || localStorage.getItem('last-console') || '' } }),
+    (title: string, wanted: boolean) =>
+      setForm({ draft: { title, console: activeConsole || localStorage.getItem('last-console') || '', ...(wanted && { wanted }) } }),
     [activeConsole],
   )
   const openGame = useCallback((game: Game) => setForm({ editing: game, draft: game }), [])
@@ -94,6 +101,11 @@ export function App() {
     setToast({ message: `Deleted ${game.title}`, undo: () => void db.games.put(game).then(() => setToast(null)) })
   }
 
+  async function gotIt(game: Game) {
+    await markOwned(game.id)
+    setToast({ message: `${game.title} is now in your collection`, undo: () => void db.games.put(game).then(() => setToast(null)) })
+  }
+
   if (!loaded) return null
 
   return (
@@ -102,7 +114,7 @@ export function App() {
         <div className="top-inner">
           <div className="brand">
             <h1>The Collector</h1>
-            <p>{summarize(games)}</p>
+            <p>{summarize(owned)}</p>
           </div>
           <div className="search">
             <label htmlFor="search">Do I have it?</label>
@@ -149,7 +161,7 @@ export function App() {
         )}
 
         {typed ? (
-          <Results query={typed} {...results} onOpen={openGame} onAdd={() => openNew(typed)} />
+          <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} />
         ) : games.length === 0 ? (
           <section className="empty">
             <h2>No games logged yet</h2>
@@ -157,6 +169,24 @@ export function App() {
           </section>
         ) : (
           <>
+            <div className="views" role="group" aria-label="Show">
+              <button type="button" aria-pressed={view === 'own'} onClick={() => setView('own')}>
+                Collection <span>{owned.length}</span>
+              </button>
+              <button type="button" aria-pressed={view === 'want'} onClick={() => setView('want')}>
+                Wishlist <span>{wanted.length}</span>
+              </button>
+            </div>
+            {shelves.length === 0 && (
+              <section className="empty">
+                <h2>{view === 'want' ? 'Nothing on your wishlist yet' : 'No games logged yet'}</h2>
+                <p>
+                  {view === 'want'
+                    ? "Add the games you're hunting for. When you search for one in a store, you'll see that it's on your list."
+                    : 'Add the games on your shelf. After that, type a title above to see whether you already own it.'}
+                </p>
+              </section>
+            )}
             {shelves.length > 1 && (
               <div className="filters" role="group" aria-label="Show one console">
                 <button type="button" aria-pressed={!activeConsole} onClick={() => setChosenConsole('')}>
@@ -176,7 +206,7 @@ export function App() {
                   <h2>
                     {s.name} <span>{summarize(s.list)}</span>
                   </h2>
-                  <GameList games={s.list} onOpen={openGame} />
+                  <GameList games={s.list} onOpen={openGame} onGotIt={gotIt} />
                 </section>
               ))}
           </>
@@ -196,8 +226,8 @@ export function App() {
             )}
           </div>
         )}
-        <button type="button" className="primary add" onClick={() => openNew(typed && !results.exact.length ? typed : '')}>
-          Add a game
+        <button type="button" className="primary add" onClick={() => openNew(typed && !own.exact.length && !want.exact.length ? typed : '', addingWanted)}>
+          {addingWanted ? 'Add to wishlist' : 'Add a game'}
         </button>
       </div>
       <p className="sr-only" role="status">
@@ -214,10 +244,13 @@ export function App() {
           onSaved={(game, more) => {
             // While adding several, the form shows its own confirmation; a toast would sit behind it.
             if (!more) {
-              setToast({ message: form.editing ? `Saved ${game.title}` : `Added ${game.title} (${game.console})` })
+              setToast({ message: form.editing ? `Saved ${game.title}` : `Added ${game.title} (${game.console})${game.wanted ? ' to your wishlist' : ''}` })
               setForm(null)
               // The search was for this game, and it's answered now.
-              if (!form.editing) setQuery('')
+              if (!form.editing) {
+                setQuery('')
+                setView(game.wanted ? 'want' : 'own')
+              }
             }
           }}
           onDelete={remove}
@@ -229,56 +262,63 @@ export function App() {
 
 interface ResultsProps {
   query: string
-  exact: Game[]
-  partial: Game[]
-  close: Game[]
+  own: SearchResult
+  want: SearchResult
   onOpen: (game: Game) => void
-  onAdd: () => void
+  onGotIt: (game: Game) => void
+  onAdd: (wanted: boolean) => void
 }
 
-function Results({ query, exact, partial, close, onOpen, onAdd }: ResultsProps) {
-  const consoles = [...new Set(exact.map((g) => g.console))].sort(compareConsoles)
-  const found = exact.length + partial.length
+function Results({ query, own, want, onOpen, onGotIt, onAdd }: ResultsProps) {
+  const { tone, heading, detail } = decide(query, own, want)
+  const ownOthers = [...own.partial, ...own.close]
+  // Misspelled wishlist matches would only distract from games that are really in the collection.
+  const wantOthers = [...want.partial, ...(own.exact.length || own.partial.length ? [] : want.close)]
+  const wants = [...want.exact, ...wantOthers]
+  const show = { onOpen, onGotIt, showConsole: true }
 
   return (
     <section className="results">
-      <div className={`verdict ${exact.length ? 'owned' : found || close.length ? 'maybe' : 'missing'}`} role="status">
-        {exact.length ? (
-          <>
-            <h2>Yes, you have it</h2>
-            <p>
-              {exact[0].title} on {new Intl.ListFormat('en').format(consoles)}
-              {exact.length > consoles.length && `, ${exact.length} copies in total`}
-            </p>
-          </>
-        ) : found ? (
-          <>
-            <h2>
-              {found} {found === 1 ? 'title matches' : 'titles match'}
-            </h2>
-            <p>Check the list for the exact game and console.</p>
-          </>
-        ) : (
-          <>
-            <h2>{close.length ? 'No exact match' : 'Not in your collection'}</h2>
-            <p>{close.length ? 'These titles are similar, so check before you buy.' : `Nothing logged matches “${query}”.`}</p>
-          </>
-        )}
+      <div className={`verdict ${tone}`} role="status">
+        <h2>{heading}</h2>
+        <p>{detail}</p>
       </div>
-      {exact.length > 0 && <GameList games={exact} onOpen={onOpen} showConsole />}
-      {exact.length > 0 && partial.length > 0 && <h3>Other matches</h3>}
-      {partial.length > 0 && <GameList games={partial} onOpen={onOpen} showConsole />}
-      {close.length > 0 && <GameList games={close} onOpen={onOpen} showConsole />}
-      {!exact.length && (
-        <button type="button" className="secondary" onClick={onAdd}>
-          Add “{query}”
-        </button>
+      {tone === 'wanted' && <GameList games={want.exact} {...show} />}
+      {own.exact.length > 0 && <GameList games={own.exact} {...show} />}
+      {ownOthers.length > 0 && (
+        <>
+          {(own.exact.length > 0 || wants.length > 0) && <h3>{own.exact.length ? 'Other matches in your collection' : 'In your collection'}</h3>}
+          <GameList games={ownOthers} {...show} />
+        </>
+      )}
+      {(tone === 'wanted' ? wantOthers : wants).length > 0 && (
+        <>
+          <h3>{tone === 'wanted' ? 'Also on your wishlist' : 'On your wishlist'}</h3>
+          <GameList games={tone === 'wanted' ? wantOthers : wants} {...show} />
+        </>
+      )}
+      {!own.exact.length && !want.exact.length && (
+        <div className="add-choices">
+          <button type="button" className="secondary" onClick={() => onAdd(false)}>
+            Add to collection
+          </button>
+          <button type="button" className="secondary" onClick={() => onAdd(true)}>
+            Add to wishlist
+          </button>
+        </div>
       )}
     </section>
   )
 }
 
-function GameList({ games, onOpen, showConsole }: { games: Game[]; onOpen: (game: Game) => void; showConsole?: boolean }) {
+interface GameListProps {
+  games: Game[]
+  onOpen: (game: Game) => void
+  onGotIt: (game: Game) => void
+  showConsole?: boolean
+}
+
+function GameList({ games, onOpen, onGotIt, showConsole }: GameListProps) {
   return (
     <ul className="games">
       {games.map((g) => (
@@ -291,10 +331,16 @@ function GameList({ games, onOpen, showConsole }: { games: Game[]; onOpen: (game
             </span>
             <span className="meta">
               {showConsole && <span className="console">{g.console}</span>}
-              {g.value !== undefined && <span className="value">{formatMoney(g.value)}</span>}
+              {g.wanted && g.maxPrice !== undefined && <span>up to {formatMoney(g.maxPrice)}</span>}
+              {!g.wanted && g.value !== undefined && <span className="value">{formatMoney(g.value)}</span>}
               {g.condition && <span>{g.condition}</span>}
             </span>
           </button>
+          {g.wanted && (
+            <button type="button" className="got-it" aria-label={`Got it: ${g.title}`} onClick={() => onGotIt(g)}>
+              Got it
+            </button>
+          )}
         </li>
       ))}
     </ul>

@@ -38,7 +38,7 @@ export function TitleField({ inputRef, title, consoles, showConsole, games, sugg
     }
   }, [open, title, searched])
 
-  const have = (s: Suggestion) => games.some((g) => g.console === s.console && (g.cover === s.cover || sameTitle(g.title, s.title)))
+  const logged = (s: Suggestion) => games.filter((g) => g.console === s.console && (g.cover === s.cover || sameTitle(g.title, s.title)))
   const showing = open && found.length > 0 && title.trim().length >= 2
 
   function close() {
@@ -93,28 +93,27 @@ export function TitleField({ inputRef, title, consoles, showConsole, games, sugg
       />
       {showing && (
         <ul id="title-suggestions" className="suggestions" role="listbox" aria-label="Matching games">
-          {found.map((s, i) => (
-            <li
-              key={s.cover}
-              id={`title-suggestion-${i}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()} // Keep focus, or the list closes before the tap lands.
-              onClick={() => {
-                pick(s)
-                inputRef.current?.blur() // Put the phone keyboard away.
-              }}
-            >
-              <span>{s.title}</span>
-              {(showConsole || have(s)) && (
-                <span className={have(s) ? 'side have' : 'side'}>
-                  {showConsole && s.console}
-                  {showConsole && have(s) && ', '}
-                  {have(s) && 'have it'}
-                </span>
-              )}
-            </li>
-          ))}
+          {found.map((s, i) => {
+            const same = logged(s)
+            const have = same.some((g) => !g.wanted)
+            const notes = [showConsole && s.console, have ? 'have it' : same.length > 0 && 'on wishlist'].filter(Boolean)
+            return (
+              <li
+                key={s.cover}
+                id={`title-suggestion-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()} // Keep focus, or the list closes before the tap lands.
+                onClick={() => {
+                  pick(s)
+                  inputRef.current?.blur() // Put the phone keyboard away.
+                }}
+              >
+                <span>{s.title}</span>
+                {notes.length > 0 && <span className={have ? 'side have' : same.length ? 'side want' : 'side'}>{notes.join(', ')}</span>}
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
