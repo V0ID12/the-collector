@@ -1,0 +1,181 @@
+:root {
+  color-scheme: light dark;
+  --plastic: #e3e1e6;
+  --label: #fbfafc;
+  --ink: #24222b;
+  --ink-soft: #5d5968;
+  --edge: #c6c2cd;
+  --casing: #2b2933;
+  --casing-ink: #f3f1f6;
+  --casing-soft: #b6b1c2;
+  --action: #5442b0;
+  --action-ink: #fff;
+  --action-text: #4a39a3;
+  --yes: #17663e;
+  --yes-ink: #fff;
+  --bad: #a3202c;
+  --focus: #5442b0;
+
+  --nintendo: #c8202f;
+  --playstation: #1f55b5;
+  --xbox: #2c7d2f;
+  --sega: #0e8bb0;
+  --atari: #d0661b;
+  --others: #7b7588;
+
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.45;
+  background: var(--plastic);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plastic: #1b1a20;
+    --label: #2a2831;
+    --ink: #f0eef4;
+    --ink-soft: #b0abbc;
+    --edge: #45414f;
+    --casing: #100f13;
+    --action: #705cd6;
+    --action-text: #b9adff;
+    --yes: #1c7a4b;
+    --bad: #ff9aa2;
+    --focus: #b9adff;
+    --playstation: #4a82e6;
+    --nintendo: #e2404e;
+    --xbox: #46a34a;
+    --others: #948da3;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, fieldset, legend { margin: 0; padding: 0; }
+body { min-height: 100dvh; }
+ul { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Header: the search is the point of the app, so it stays on screen. */
+.top {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--casing); color: var(--casing-ink);
+  padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem 1rem;
+}
+.top-inner, main { max-width: 44rem; margin-inline: auto; }
+main { box-sizing: content-box; }
+.brand { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; color: var(--casing-soft); font-size: 0.9375rem; }
+.brand h1 { font-size: inherit; font-weight: 600; }
+.search label { display: block; margin: 0.375rem 0 0.5rem; font-size: 1.625rem; font-weight: 750; font-stretch: 88%; line-height: 1.15; }
+.search-field { position: relative; }
+.search input {
+  width: 100%; height: 3.25rem; padding: 0 4.75rem 0 1rem;
+  font-size: 1.125rem; background: var(--label); color: var(--ink);
+  border: 0; border-radius: 6px;
+}
+.search input:focus-visible { outline-color: #b9adff; }
+input::placeholder { color: var(--ink-soft); opacity: 1; }
+.clear { position: absolute; inset: 0.25rem 0.25rem 0.25rem auto; padding: 0 0.875rem; background: none; border: 0; border-radius: 4px; color: var(--action-text); font-weight: 600; }
+
+main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
+
+.filters { display: flex; gap: 0.5rem; overflow-x: auto; margin: -0.25rem -1rem 1rem; padding: 0.25rem 1rem; scrollbar-width: none; }
+.filters button { flex: none; min-height: 2.75rem; padding: 0 0.875rem; background: none; border: 1px solid var(--edge); border-radius: 6px; font-weight: 600; }
+.filters button span { margin-left: 0.25rem; font-weight: 400; color: var(--ink-soft); }
+.filters button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--plastic); }
+.filters button[aria-pressed='true'] span { color: inherit; }
+
+.shelf { margin-bottom: 1.75rem; }
+.shelf h2 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; font-size: 1.125rem; font-weight: 700; }
+.shelf h2 span { font-size: 0.9375rem; font-weight: 400; color: var(--ink-soft); }
+
+/* Each game reads like the end label of a cartridge or case on a shelf. */
+.games { display: grid; gap: 3px; }
+.spine {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  width: 100%; min-height: 3.25rem; padding: 0.5rem 0.875rem 0.5rem 0.75rem; text-align: left;
+  background: var(--label); border: 0; border-left: 8px solid var(--maker, var(--others)); border-radius: 3px;
+}
+.spine:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .spine:hover .title { text-decoration: underline; text-underline-offset: 3px; } }
+.spine[data-maker='Nintendo'] { --maker: var(--nintendo); }
+.spine[data-maker='PlayStation'] { --maker: var(--playstation); }
+.spine[data-maker='Xbox'] { --maker: var(--xbox); }
+.spine[data-maker='Sega'] { --maker: var(--sega); }
+.spine[data-maker='Atari'] { --maker: var(--atari); }
+.spine-text { min-width: 0; }
+.title { display: block; font-size: 1.0625rem; font-weight: 700; font-stretch: 85%; line-height: 1.25; overflow-wrap: anywhere; }
+.notes { display: block; font-size: 0.875rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.meta { flex: none; max-width: 45%; text-align: right; font-size: 0.875rem; color: var(--ink-soft); }
+.meta span { display: block; }
+.meta .console { font-size: 0.9375rem; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+
+.results { display: grid; gap: 0.75rem; }
+.results h3 { margin-top: 0.5rem; font-size: 1rem; font-weight: 650; }
+.verdict { padding: 1rem 1.125rem; border-radius: 6px; border: 2px solid var(--edge); }
+.verdict h2 { font-size: 1.5rem; font-weight: 750; font-stretch: 88%; line-height: 1.2; }
+.verdict p { margin-top: 0.25rem; overflow-wrap: anywhere; }
+.verdict.owned { background: var(--yes); border-color: var(--yes); color: var(--yes-ink); }
+.verdict.missing { border-color: var(--ink); }
+
+.empty { padding: 2rem 0 2.5rem; max-width: 32rem; }
+.empty h2 { font-size: 1.5rem; font-weight: 750; font-stretch: 88%; }
+.empty p { margin-top: 0.5rem; color: var(--ink-soft); }
+
+.primary, .secondary, .danger { min-height: 3rem; padding: 0.5rem 1.25rem; border-radius: 6px; font-weight: 650; overflow-wrap: anywhere; }
+.primary { background: var(--action); border: 1px solid var(--action); color: var(--action-ink); }
+.secondary { background: none; border: 1px solid var(--action-text); color: var(--action-text); }
+.danger { background: none; border: 1px solid var(--bad); color: var(--bad); }
+.quiet { min-height: 2.75rem; padding: 0 0.5rem; margin-right: -0.5rem; background: none; border: 0; color: var(--action-text); font-weight: 600; }
+
+.backup { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--edge); }
+.backup h2 { font-size: 1.125rem; font-weight: 700; }
+.backup p { margin-top: 0.25rem; color: var(--ink-soft); }
+.backup strong { color: var(--ink); font-weight: 650; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.875rem; }
+.problem, .backup .problem { margin-top: 0.75rem; color: var(--bad); font-weight: 600; }
+main > .problem { margin: 0 0 1rem; }
+
+.dock {
+  position: fixed; inset: auto 0 0; z-index: 2; display: grid; gap: 0.5rem; justify-items: center;
+  padding: 0 1rem calc(env(safe-area-inset-bottom) + 1rem); pointer-events: none;
+}
+.dock > * { width: 100%; max-width: 24rem; pointer-events: auto; }
+.add { min-height: 3.5rem; font-size: 1.0625rem; box-shadow: 0 6px 18px rgb(20 16 40 / 0.28); }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding: 0.25rem 1rem; background: var(--casing); color: var(--casing-ink); border-radius: 6px; overflow-wrap: anywhere; }
+.toast button { min-height: 2.75rem; padding: 0 0.5rem; background: none; border: 0; color: #b9adff; font-weight: 650; }
+
+/* Full screen on phones, where the keyboard takes half the space; a dialog elsewhere. */
+.sheet { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--plastic); color: var(--ink); overscroll-behavior: contain; }
+.sheet::backdrop { background: rgb(20 18 26 / 0.6); }
+.sheet form { display: grid; gap: 1.25rem; padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem calc(env(safe-area-inset-bottom) + 1.25rem); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { font-size: 1.5rem; font-weight: 750; font-stretch: 88%; }
+.field { display: grid; gap: 0.375rem; }
+.field > label, .field legend { font-weight: 650; }
+.field legend { margin-bottom: 0.375rem; }
+.field label > span:only-of-type, .field legend span { font-weight: 400; color: var(--ink-soft); }
+.field > input, .field select { width: 100%; height: 3rem; padding: 0 0.875rem; background: var(--label); border: 1px solid var(--ink-soft); border-radius: 6px; }
+.hint { padding: 0.5rem 0.75rem; background: var(--yes); color: var(--yes-ink); border-radius: 6px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.choices label { position: relative; }
+.choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices label > span:only-of-type { display: grid; place-items: center; min-height: 2.75rem; background: var(--label); border: 1px solid var(--edge); border-radius: 6px; color: var(--ink); font-weight: 500; }
+.choices input:checked + span:only-of-type { background: var(--ink); border-color: var(--ink); color: var(--plastic); font-weight: 650; }
+.choices input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sheet .problem { margin: 0; }
+.added { padding: 0.5rem 0.75rem; border: 1px solid var(--edge); border-radius: 6px; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 0.5rem; }
+
+@media (min-width: 40rem) {
+  .filters { flex-wrap: wrap; }
+  .sheet { width: 30rem; height: fit-content; max-height: calc(100dvh - 3rem); margin: auto; border-radius: 10px; }
+  .sheet form { padding: 1.25rem 1.5rem 1.5rem; }
+  .choices { grid-template-columns: repeat(4, 1fr); }
+  .actions { grid-template-columns: 1fr 1fr; }
+}

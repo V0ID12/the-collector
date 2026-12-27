@@ -1,0 +1,16 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type { Game } from './games'
+
+export const db = new Dexie('the-collector') as Dexie & { games: EntityTable<Game, 'id'> }
+db.version(1).stores({ games: 'id' })
+
+/** Newest version of each game wins. Nothing in the collection is removed. */
+export async function mergeGames(incoming: Game[]): Promise<{ added: number; updated: number }> {
+  return db.transaction('rw', db.games, async () => {
+    const existing = new Map((await db.games.toArray()).map((g) => [g.id, g]))
+    const added = incoming.filter((g) => !existing.has(g.id))
+    const updated = incoming.filter((g) => g.updatedAt > (existing.get(g.id)?.updatedAt ?? Infinity))
+    await db.games.bulkPut([...added, ...updated])
+    return { added: added.length, updated: updated.length }
+  })
+}

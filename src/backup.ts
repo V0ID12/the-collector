@@ -1,0 +1,59 @@
+import { CONDITIONS, type Condition, type Game } from './games'
+
+const APP = 'the-collector'
+
+export function serialize(games: Game[]): string {
+  return JSON.stringify({ app: APP, version: 1, exportedAt: new Date().toISOString(), games }, null, 2)
+}
+
+/** Reads a backup file, or throws an Error whose message can be shown as is. */
+export function parse(text: string): Game[] {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
+  }
+  const file = data as { app?: unknown; version?: unknown; games?: unknown } | null
+  if (file?.app !== APP || !Array.isArray(file.games)) {
+    throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
+  }
+  if (file.version !== 1) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
+  return file.games.map((raw, i) => {
+    const g = raw as Partial<Record<keyof Game, unknown>> | null
+    const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+    if (!g || !text(g.id) || !text(g.title) || !text(g.console) || !Number.isFinite(g.createdAt) || !Number.isFinite(g.updatedAt)) {
+      throw new Error(`Game ${i + 1} in that backup is damaged, so nothing was restored.`)
+    }
+    return {
+      id: g.id as string,
+      title: g.title as string,
+      console: g.console as string,
+      condition: CONDITIONS.includes(g.condition as Condition) ? (g.condition as Condition) : '',
+      notes: typeof g.notes === 'string' ? g.notes : '',
+      createdAt: g.createdAt as number,
+      updatedAt: g.updatedAt as number,
+    }
+  })
+}
+
+/** Phones get the share sheet where it accepts the file; everything else downloads. Resolves false if cancelled. */
+export async function saveBackup(games: Game[]): Promise<boolean> {
+  const now = new Date()
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  const file = new File([serialize(games)], `the-collector-backup-${day}.json`, { type: 'application/json' })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return true
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return false
+      // Sharing failed for another reason, so fall through to a download.
+    }
+  }
+  const url = URL.createObjectURL(file)
+  const link = Object.assign(document.createElement('a'), { href: url, download: file.name })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return true
+}
