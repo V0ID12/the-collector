@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BackupPanel } from './BackupPanel'
+import { BackupPanel, BackupReminder } from './BackupPanel'
 import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
 import { db, markOwned } from './db'
@@ -8,6 +8,7 @@ import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
+import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
 interface Toast {
@@ -48,6 +49,7 @@ export function App() {
   }, [toast])
 
   const games = useMemo(() => loaded?.games ?? [], [loaded])
+  const backup = useBackup(games, (message) => setToast({ message }))
   const owned = useMemo(() => games.filter((g) => !g.wanted), [games])
   const wanted = useMemo(() => games.filter((g) => g.wanted), [games])
   const shelves = useMemo(() => {
@@ -160,6 +162,8 @@ export function App() {
           </p>
         )}
 
+        {!typed && !loaded.failed && backup.due && <BackupReminder backup={backup} />}
+
         {typed ? (
           <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} />
         ) : games.length === 0 ? (
@@ -212,7 +216,7 @@ export function App() {
           </>
         )}
 
-        {!typed && !loaded.failed && <BackupPanel games={games} onDone={(message) => setToast({ message })} />}
+        {!typed && !loaded.failed && <BackupPanel count={games.length} backup={backup} />}
       </main>
 
       <div className="dock">

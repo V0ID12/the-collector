@@ -18,6 +18,7 @@ npm run dev
 - `src/games.ts`: the game record, the console list and sorting
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format
+- `src/reminder.ts`: when to remind that games aren't backed up
 - `src/App.tsx`, `src/GameForm.tsx`, `src/BackupPanel.tsx`: the screens
 
 Games are stored only in the browser they were added in. Each web address has its own separate collection, so use

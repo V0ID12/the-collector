@@ -1,28 +1,40 @@
 import { useRef, useState } from 'react'
-import { parse, saveBackup } from './backup'
-import { mergeGames } from './db'
-import type { Game } from './games'
+import type { Backup } from './useBackup'
 
-export function BackupPanel({ games, onDone }: { games: Game[]; onDone: (message: string) => void }) {
+const dateOf = (time: number) => new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' })
+
+/** Shown above the collection once enough has changed since the last backup. */
+export function BackupReminder({ backup }: { backup: Backup }) {
+  const { unsaved, last } = backup
+  return (
+    <section className="reminder" aria-labelledby="reminder-title">
+      <h2 id="reminder-title">
+        {unsaved} new or changed {unsaved === 1 ? "game isn't" : "games aren't"} backed up
+      </h2>
+      <p>
+        Without a backup, losing this device means losing {unsaved === 1 ? 'it' : 'them'}. {last ? `Your last backup was ${dateOf(last)}.` : "You haven't made a backup yet."}
+      </p>
+      <div className="backup-actions">
+        <button type="button" className="secondary" onClick={() => void backup.backUp()}>
+          Back up now
+        </button>
+        <button type="button" className="quiet" onClick={backup.later}>
+          Later
+        </button>
+      </div>
+    </section>
+  )
+}
+
+export function BackupPanel({ count, backup }: { count: number; backup: Backup }) {
   const picker = useRef<HTMLInputElement>(null)
-  const [last, setLast] = useState(() => Number(localStorage.getItem('last-backup')) || 0)
   const [error, setError] = useState('')
-  const unsaved = games.filter((g) => g.updatedAt > last).length
-
-  async function backUp() {
-    const startedAt = Date.now()
-    setError('')
-    if (!(await saveBackup(games))) return
-    localStorage.setItem('last-backup', String(startedAt))
-    setLast(startedAt)
-    onDone('Backup file created')
-  }
+  const { unsaved, last } = backup
 
   async function restore(file: File) {
     setError('')
     try {
-      const { added, updated } = await mergeGames(parse(await file.text()))
-      onDone(added || updated ? `Restored: ${added} added, ${updated} updated` : 'Everything in that backup is already here')
+      await backup.restore(file)
     } catch (e) {
       setError(e instanceof Error ? e.message : "That backup couldn't be restored.")
     }
@@ -33,18 +45,19 @@ export function BackupPanel({ games, onDone }: { games: Game[]; onDone: (message
       <h2>Backup</h2>
       <p>
         Your collection and wishlist are stored only in this browser on this device.{' '}
-        {games.length > 0 &&
+        {count > 0 &&
           (unsaved > 0 ? (
             <strong>
               {unsaved} {unsaved === 1 ? "game isn't" : "games aren't"} in a backup yet.
             </strong>
           ) : (
-            'Your latest backup includes every game.'
-          ))}
+            `Your latest backup, from ${dateOf(last)}, includes every game.`
+          ))}{' '}
+        {count > 0 && 'Keep a copy somewhere else, such as your email or cloud storage.'}
       </p>
       <div className="backup-actions">
-        {games.length > 0 && (
-          <button type="button" className="secondary" onClick={() => void backUp()}>
+        {count > 0 && (
+          <button type="button" className="secondary" onClick={() => void backup.backUp()}>
             Save a backup
           </button>
         )}
@@ -54,7 +67,7 @@ export function BackupPanel({ games, onDone }: { games: Game[]; onDone: (message
         <input
           ref={picker}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.txt,application/json,text/plain"
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0]

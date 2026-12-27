@@ -17,11 +17,11 @@ export function parse(text: string): Game[] {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
+    throw new Error("That file isn't a Collector backup. Choose a backup file you saved from this app.")
   }
   const file = data as { app?: unknown; version?: unknown; games?: unknown } | null
   if (file?.app !== APP || !Array.isArray(file.games)) {
-    throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
+    throw new Error("That file isn't a Collector backup. Choose a backup file you saved from this app.")
   }
   if (![1, 2, VERSION].includes(file.version as number)) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
   return file.games.map((raw, i) => {
@@ -48,23 +48,28 @@ export function parse(text: string): Game[] {
   })
 }
 
-/** Phones get the share sheet where it accepts the file; everything else downloads. Resolves false if cancelled. */
-export async function saveBackup(games: Game[]): Promise<boolean> {
+/**
+ * Phones get the share sheet, so the backup can leave the phone; everything else downloads.
+ * Shared files are named .txt because Chrome refuses to share .json. The contents are the same.
+ */
+export async function saveBackup(games: Game[]): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const now = new Date()
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-  const file = new File([serialize(games)], `the-collector-backup-${day}.json`, { type: 'application/json' })
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+  const name = `the-collector-backup-${day}`
+  const text = serialize(games)
+  const shared = new File([text], `${name}.txt`, { type: 'text/plain' })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [shared] })) {
     try {
-      await navigator.share({ files: [file] })
-      return true
+      await navigator.share({ files: [shared] })
+      return 'shared'
     } catch (error) {
-      if ((error as Error).name === 'AbortError') return false
+      if ((error as Error).name === 'AbortError') return 'cancelled'
       // Sharing failed for another reason, so fall through to a download.
     }
   }
-  const url = URL.createObjectURL(file)
-  const link = Object.assign(document.createElement('a'), { href: url, download: file.name })
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: `${name}.json` })
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return true
+  return 'downloaded'
 }
