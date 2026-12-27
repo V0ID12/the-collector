@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
+import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
 import { db, loadPrices, markOwned, recordHistory, recordPrice, undoAddMany } from './db'
+import { Drawer } from './Drawer'
 import { GameForm, type Draft } from './GameForm'
 import { GameList } from './GameList'
 import { compareConsoles, compareTitles, type Game } from './games'
+import { Icon } from './Icon'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
 import { parsePrices } from './priceFile'
@@ -15,6 +18,7 @@ import { QuickAdd } from './QuickAdd'
 import { Stats } from './StatsPage'
 import { SpareList } from './SpareList'
 import { findDuplicates } from './spares'
+import { TabBar, type View } from './TabBar'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
@@ -48,11 +52,12 @@ export function App() {
     }
   })
   const [query, setQuery] = useState('')
-  const [view, setView] = useState<'own' | 'want' | 'price' | 'stats'>('own')
+  const [view, setView] = useState<View>('own')
   const [priceOrder, setPriceOrder] = useState<PriceOrder>('oldest')
   const [chosenConsole, setChosenConsole] = useState('')
   const [form, setForm] = useState<{ editing?: Game; draft: Draft; askPaid?: boolean } | null>(null)
   const [quickAdding, setQuickAdding] = useState(false)
+  const [drawer, setDrawer] = useState<'' | 'menu' | 'add'>('')
   const [toast, setToast] = useState<Toast | null>(null)
   const searchBox = useRef<HTMLInputElement>(null)
 
@@ -63,7 +68,10 @@ export function App() {
   }, [toast])
 
   const games = useMemo(() => loaded?.games ?? [], [loaded])
-  const backup = useBackup(games, (message) => setToast({ message }))
+  const backup = useBackup(games, (message) => {
+    setDrawer('')
+    setToast({ message })
+  })
   const owned = useMemo(() => games.filter((g) => !g.wanted), [games])
   const wanted = useMemo(() => games.filter((g) => g.wanted), [games])
   const shelves = useMemo(() => {
@@ -105,10 +113,33 @@ export function App() {
   const duplicates = useMemo(() => findDuplicates(owned), [owned])
   const showingSpares = view === 'own' && chosenConsole === SPARES && duplicates.length > 0
   const typed = query.trim()
+
+  // Each tab keeps its place in the list. Search results always start at the top.
+  const screen = typed ? 'search' : view
+  const places = useRef<Record<string, number>>({})
+  const screenNow = useRef(screen)
+  useEffect(() => {
+    const remember = () => void (places.current[screenNow.current] = scrollY)
+    addEventListener('scroll', remember, { passive: true })
+    return () => removeEventListener('scroll', remember)
+  }, [])
+  useLayoutEffect(() => {
+    screenNow.current = screen
+    scrollTo(0, screen === 'search' ? 0 : (places.current[screen] ?? 0))
+  }, [screen])
+
+  function show(next: View, fromTop = next === screen) {
+    if (fromTop) {
+      places.current[next] = 0
+      scrollTo(0, 0)
+    }
+    setQuery('')
+    setView(next)
+  }
+
   const own = useMemo(() => search(owned, typed), [owned, typed])
   const want = useMemo(() => search(wanted, typed), [wanted, typed])
   const listing = view === 'own' || view === 'want'
-  const addingWanted = !typed && view === 'want'
 
   const openNew = useCallback(
     (title: string, wanted: boolean) =>
@@ -116,6 +147,12 @@ export function App() {
     [activeConsole],
   )
   const openGame = useCallback((game: Game) => setForm({ editing: game, draft: game }), [])
+
+  /** From the Add button. A title that was just searched for and not found is probably the one to add. */
+  function addNew(wanted: boolean) {
+    setDrawer('')
+    openNew(typed && !own.exact.length && !want.exact.length ? typed : '', wanted)
+  }
 
   async function remove(game: Game) {
     await db.games.delete(game.id)
@@ -168,44 +205,43 @@ export function App() {
     <>
       <header className="top">
         <div className="top-inner">
-          <div className="brand">
-            <h1>The Collector</h1>
-            <p>{summarize(owned)}</p>
-          </div>
-          <div className="search">
-            <label htmlFor="search">Do I have it?</label>
-            <div className="search-field">
-              <input
-                id="search"
-                ref={searchBox}
-                type="text"
-                inputMode="search"
-                enterKeyHint="search"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="Type a game title"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur() // Put the phone keyboard away.
-                  if (e.key === 'Escape') setQuery('')
+          <h1 className="sr-only">The Collector</h1>
+          <div className="search-field">
+            <Icon name="search" />
+            <input
+              id="search"
+              ref={searchBox}
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="Do I have it? Type a game title"
+              placeholder="Do I have it?"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur() // Put the phone keyboard away.
+                if (e.key === 'Escape') setQuery('')
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                className="clear"
+                onClick={() => {
+                  setQuery('')
+                  searchBox.current?.focus()
                 }}
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="clear"
-                  onClick={() => {
-                    setQuery('')
-                    searchBox.current?.focus()
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
+              >
+                Clear
+              </button>
+            )}
           </div>
+          <button type="button" className="menu-button" aria-label="Menu" aria-haspopup="dialog" onClick={() => setDrawer('menu')}>
+            <Icon name="menu" />
+          </button>
         </div>
       </header>
 
@@ -219,28 +255,9 @@ export function App() {
         {!typed && !loaded.failed && backup.due && <BackupReminder backup={backup} />}
 
         {typed ? (
-          <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} />
-        ) : games.length === 0 ? (
-          <section className="empty">
-            <h2>No games logged yet</h2>
-            <p>Add the games on your shelf. After that, type a title above to see whether you already own it.</p>
-          </section>
+          <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} onAddCopy={(game) => setForm({ draft: { title: game.title, console: game.console } })} />
         ) : (
           <>
-            <div className="views" role="group" aria-label="Show">
-              <button type="button" aria-pressed={view === 'own'} onClick={() => setView('own')}>
-                Collection <span>{owned.length}</span>
-              </button>
-              <button type="button" aria-pressed={view === 'want'} onClick={() => setView('want')}>
-                Wishlist <span>{wanted.length}</span>
-              </button>
-              <button type="button" aria-pressed={view === 'price'} onClick={() => setView('price')}>
-                Prices
-              </button>
-              <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>
-                Stats
-              </button>
-            </div>
             {view === 'price' && owned.length > 0 && <PriceList games={owned} order={priceOrder} onOrder={setPriceOrder} onSave={savePrice} onLoadFile={loadPriceFile} />}
             {view === 'stats' && owned.length > 0 && (
               <Stats
@@ -248,13 +265,11 @@ export function App() {
                 onOpen={openGame}
                 onShowConsole={(name) => {
                   setChosenConsole(name)
-                  setView('own')
-                  scrollTo(0, 0)
+                  show('own', true)
                 }}
                 onAddPrices={() => {
                   setPriceOrder('none')
-                  setView('price')
-                  scrollTo(0, 0)
+                  show('price', true)
                 }}
               />
             )}
@@ -264,8 +279,13 @@ export function App() {
                 <p>
                   {view === 'want'
                     ? "Add the games you're hunting for. When you search for one in a store, you'll see that it's on your list."
-                    : 'Add the games on your shelf. After that, type a title above to see whether you already own it.'}
+                    : 'Tap Add to log the games on your shelf. After that, type a title above to see whether you already own it.'}
                 </p>
+                {games.length === 0 && view !== 'want' && !loaded.failed && (
+                  <button type="button" className="secondary" onClick={() => setDrawer('menu')}>
+                    I have a backup
+                  </button>
+                )}
               </section>
             )}
             {listing && (shelves.length > 1 || (view === 'own' && duplicates.length > 0)) && (
@@ -299,7 +319,6 @@ export function App() {
           </>
         )}
 
-        {!typed && !loaded.failed && <BackupPanel count={games.length} backup={backup} />}
       </main>
 
       <div className="dock">
@@ -322,20 +341,49 @@ export function App() {
             )}
           </div>
         )}
-        <div className="dock-buttons">
-          <button type="button" className="primary add" onClick={() => openNew(typed && !own.exact.length && !want.exact.length ? typed : '', addingWanted)}>
-            {addingWanted ? 'Add to wishlist' : 'Add a game'}
-          </button>
-          {!typed && view === 'own' && (
-            <button type="button" className="secondary add" onClick={() => setQuickAdding(true)}>
-              Quick add
-            </button>
-          )}
-        </div>
+        <TabBar view={view} onShow={show} onAdd={() => setDrawer('add')} />
       </div>
       <p className="sr-only" role="status">
         {toast?.message}
       </p>
+
+      <Drawer open={drawer === 'add'} labelledBy="add-title" onClose={() => setDrawer('')}>
+        <h2 id="add-title">What are you adding?</h2>
+        <ul className="add-options">
+          <li>
+            <button type="button" onClick={() => addNew(false)}>
+              Add a game
+              <span>One game, with its condition, value and notes</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawer('')
+                setQuickAdding(true)
+              }}
+            >
+              Quick add
+              <span>Tick off many games from a console's list</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" onClick={() => addNew(true)}>
+              Add to wishlist
+              <span>A game you're hunting for</span>
+            </button>
+          </li>
+        </ul>
+      </Drawer>
+
+      <Drawer open={drawer === 'menu'} labelledBy="menu-title" onClose={() => setDrawer('')}>
+        <div className="brand">
+          <h2 id="menu-title">The Collector</h2>
+          <p>{summarize(owned)}</p>
+        </div>
+        {!loaded.failed && <BackupPanel count={games.length} backup={backup} />}
+      </Drawer>
 
       {quickAdding && (
         <QuickAdd
@@ -383,11 +431,14 @@ interface ResultsProps {
   onOpen: (game: Game) => void
   onGotIt: (game: Game) => void
   onAdd: (wanted: boolean) => void
+  onAddCopy: (game: Game) => void
 }
 
-function Results({ query, own, want, onOpen, onGotIt, onAdd }: ResultsProps) {
-  const { tone, heading, detail } = decide(query, own, want)
-  const ownOthers = [...own.partial, ...own.close]
+function Results({ query, own, want, onOpen, onGotIt, onAdd, onAddCopy }: ResultsProps) {
+  const { tone, heading, detail, hit } = decide(query, own, want)
+  // A single copy is shown as part of the answer, so it isn't listed again.
+  const ownExact = own.exact.filter((g) => g !== hit)
+  const ownOthers = [...own.partial, ...own.close].filter((g) => g !== hit)
   // Misspelled wishlist matches would only distract from games that are really in the collection.
   const wantOthers = [...want.partial, ...(own.exact.length || own.partial.length ? [] : want.close)]
   const wants = [...want.exact, ...wantOthers]
@@ -397,10 +448,29 @@ function Results({ query, own, want, onOpen, onGotIt, onAdd }: ResultsProps) {
     <section className="results">
       <div className={`verdict ${tone}`} role="status">
         <h2>{heading}</h2>
-        <p>{detail}</p>
+        {hit && (
+          <button type="button" className="hit" aria-label={`Open ${hit.title}`} onClick={() => onOpen(hit)}>
+            <Cover id={hit.cover} />
+            <span>
+              <strong>{hit.console}</strong>
+              {hit.condition && <span>{hit.condition}</span>}
+              {hit.value !== undefined && <span>{formatMoney(hit.value)}</span>}
+              {hit.notes && <span>{hit.notes}</span>}
+            </span>
+          </button>
+        )}
+        {detail && <p>{detail}</p>}
       </div>
+      {hit && (
+        <p className="better">
+          Found a better copy?{' '}
+          <button type="button" className="quiet" onClick={() => onAddCopy(hit)}>
+            Add another copy
+          </button>
+        </p>
+      )}
       {tone === 'wanted' && <GameList games={want.exact} {...show} />}
-      {own.exact.length > 0 && <GameList games={own.exact} {...show} />}
+      {ownExact.length > 0 && <GameList games={ownExact} {...show} />}
       {ownOthers.length > 0 && (
         <>
           {(own.exact.length > 0 || wants.length > 0) && <h3>{own.exact.length ? 'Other matches in your collection' : 'In your collection'}</h3>}
@@ -413,6 +483,7 @@ function Results({ query, own, want, onOpen, onGotIt, onAdd }: ResultsProps) {
           <GameList games={tone === 'wanted' ? wantOthers : wants} {...show} />
         </>
       )}
+      {!own.exact.length && !want.exact.length && tone === 'owned' && <h3>Looking for a different game?</h3>}
       {!own.exact.length && !want.exact.length && (
         <div className="add-choices">
           <button type="button" className="secondary" onClick={() => onAdd(false)}>
