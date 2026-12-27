@@ -6,7 +6,7 @@ import { TitleField } from './TitleField'
 import { db } from './db'
 import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Condition, type Game } from './games'
 import { sameTitle } from './match'
-import { formatMoney, parseMoney, priceLink } from './money'
+import { formatMoney, parseMoney, priceLink, versusPaid } from './money'
 
 export type Draft = Pick<Game, 'title' | 'console'> & Partial<Game>
 
@@ -16,14 +16,17 @@ interface Props {
   editing?: Game
   draft: Draft
   games: Game[]
+  /** Start at the price paid, for a game that was just bought. */
+  askPaid?: boolean
   onClose: () => void
   onSaved: (game: Game, addMore: boolean) => void
   onDelete: (game: Game) => Promise<void>
 }
 
-export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: Props) {
+export function GameForm({ editing, draft, games, askPaid, onClose, onSaved, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleBox = useRef<HTMLInputElement>(null)
+  const paidBox = useRef<HTMLInputElement>(null)
   const [title, setTitle] = useState(draft.title)
   const [picked, setPicked] = useState(draft.console)
   const [otherConsole, setOtherConsole] = useState('')
@@ -32,6 +35,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const [wanted, setWanted] = useState(draft.wanted ?? false)
   const [maxPrice, setMaxPrice] = useState(draft.maxPrice === undefined ? '' : (draft.maxPrice / 100).toFixed(2))
   const [value, setValue] = useState(draft.value === undefined ? '' : (draft.value / 100).toFixed(2))
+  const [paid, setPaid] = useState(draft.paid === undefined ? '' : (draft.paid / 100).toFixed(2))
   /** The cover in use; undefined lets the app pick one for the title. */
   const [cover, setCover] = useState(draft.cover)
   const [found, setFound] = useState<{ ids: string[]; sure: boolean }>({ ids: [], sure: false })
@@ -42,8 +46,9 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
 
   useEffect(() => {
     dialog.current?.showModal()
-    if (!editing) titleBox.current?.focus()
-  }, [editing])
+    if (askPaid) paidBox.current?.focus()
+    else if (!editing) titleBox.current?.focus()
+  }, [editing, askPaid])
 
   const builtIn = Object.values(CONSOLES).flat()
   const inUse = [...new Set([...games.map((g) => g.console), draft.console])].filter(Boolean)
@@ -76,6 +81,8 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const samePage = title.trim() === draft.title && consoleName === draft.console
   const priceId = samePage ? draft.priceId : undefined
 
+  const [valueCents, paidCents] = [parseMoney(value), parseMoney(paid)]
+
   function changeGame(change: () => void) {
     change()
     setCover(undefined)
@@ -89,8 +96,9 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
     const cleanTitle = title.trim().replace(/\s+/g, ' ')
     if (!cleanTitle) return setError('Enter the game title.')
     if (!consoleName) return setError('Choose a console.')
-    const cents = wanted ? undefined : parseMoney(value)
+    const cents = wanted ? undefined : valueCents
     if (cents === null) return setError('Enter the value as an amount, such as 24.99.')
+    if (!wanted && paidCents === null) return setError('Enter what you paid as an amount, such as 24.99.')
     const limit = wanted ? parseMoney(maxPrice) : undefined
     if (limit === null) return setError("Enter the most you'd pay as an amount, such as 24.99.")
 
@@ -106,6 +114,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
       value: cents,
       valuedAt: cents === undefined ? undefined : cents === editing?.value ? editing.valuedAt : now,
       priceId,
+      ...(!wanted && typeof paidCents === 'number' && { paid: paidCents }),
       ...(wanted && { wanted, maxPrice: limit ?? wish?.maxPrice }),
       createdAt: editing?.createdAt ?? wish?.createdAt ?? now,
       updatedAt: now,
@@ -127,6 +136,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
       setTitle('')
       setNotes('')
       setValue('')
+      setPaid('')
       setMaxPrice('')
       setCover(undefined)
       setChoosing(false)
@@ -302,6 +312,28 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
             )}
           </p>
         </div>
+
+        {!wanted && (
+          <div className="field">
+            <label htmlFor="paid">
+              What you paid, in dollars <span>optional</span>
+            </label>
+            <input
+              id="paid"
+              ref={paidBox}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="0.00"
+              value={paid}
+              onChange={(e) => setPaid(e.target.value)}
+            />
+            <p className="value-help">
+              {typeof valueCents === 'number' && typeof paidCents === 'number' ? `It's worth ${versusPaid(valueCents, paidCents)}.` : 'Enter 0 for a gift.'}
+            </p>
+          </div>
+        )}
 
         <div className="field">
           <label htmlFor="notes">

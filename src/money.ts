@@ -9,6 +9,12 @@ export function parseMoney(text: string): number | undefined | null {
   return /^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(clean) ? Math.round(Number(clean) * 100) : null
 }
 
+/** "$5.00 more than you paid". */
+export function versusPaid(value: number, paid: number): string {
+  if (value === paid) return 'the same as you paid'
+  return `${formatMoney(Math.abs(value - paid))} ${value > paid ? 'more' : 'less'} than you paid`
+}
+
 /** What copies actually sold for recently. */
 export function soldLink(game: { title: string; console: string }): string {
   return `https://www.ebay.com/sch/i.html?${new URLSearchParams({ _nkw: `${game.title} ${game.console}`, LH_Sold: '1', LH_Complete: '1' })}`

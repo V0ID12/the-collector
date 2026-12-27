@@ -36,6 +36,7 @@ Save a backup and Restore a backup to move games between devices or addresses.
   holds only the list of names; pictures are downloaded once by the browser, shrunk, and kept for offline use.
   Refresh the lists with `GITHUB_TOKEN=$(gh auth token) node scripts/build-covers.mjs`.
 - The same lists supply the title suggestions (`src/suggest.ts`). The app saves them on the device for offline use.
+- What you paid is only ever typed in by hand. The Stats tab compares it with the value for games that have both.
 - Values are typed in by hand, loaded from a price file, or restored from a backup. The app links to PriceCharting and
   eBay but doesn't read prices from them. `scripts/build-prices.mjs` makes a price file from a list of prices.
 

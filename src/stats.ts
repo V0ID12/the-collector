@@ -41,6 +41,28 @@ export function byConsole(owned: Game[]): ConsoleStats[] {
   return [...found.values()].sort((a, b) => b.value - a.value || b.games - a.games || compareConsoles(a.name, b.name))
 }
 
+export interface PaidStats {
+  /** Games with a price paid, and what they cost together. */
+  games: number
+  paid: number
+  /** The ones that also have a value, so the two can be compared. */
+  compared: { games: number; paid: number; value: number }
+}
+
+export function paidStats(owned: Game[]): PaidStats {
+  const stats: PaidStats = { games: 0, paid: 0, compared: { games: 0, paid: 0, value: 0 } }
+  for (const { paid, value } of owned) {
+    if (paid === undefined) continue
+    stats.games++
+    stats.paid += paid
+    if (value === undefined) continue
+    stats.compared.games++
+    stats.compared.paid += paid
+    stats.compared.value += value
+  }
+  return stats
+}
+
 /** Round amounts, in cents, that span the given ones: a handful of them, in whole dollars. */
 export function axisTicks(low: number, high: number): number[] {
   // A value that never moved still needs some height around it.

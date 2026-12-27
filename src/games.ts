@@ -12,9 +12,11 @@ export interface Game {
   /** What this copy is worth, in cents, and when that was recorded. */
   value?: number
   valuedAt?: number
+  /** What the user paid for this copy, in cents. 0 is a gift; undefined means it isn't recorded. */
+  paid?: number
   /** PriceCharting's number for the game, for a direct link. */
   priceId?: string
-  /** On the wishlist rather than in the collection. Such a game has no condition or value. */
+  /** On the wishlist rather than in the collection. Such a game has no condition, value or price paid. */
   wanted?: true
   /** The most the user would pay for a wanted game, in cents. */
   maxPrice?: number

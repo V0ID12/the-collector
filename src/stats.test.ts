@@ -4,7 +4,7 @@ import { parse, serialize } from './backup'
 import { dayOf, startOf } from './dates'
 import { db, mergeGames, recordHistory } from './db'
 import type { Game } from './games'
-import { axisTicks, byConsole, snapshotOf, timeline } from './stats'
+import { axisTicks, byConsole, paidStats, snapshotOf, timeline } from './stats'
 
 const game = (id: string, over: Partial<Game> = {}): Game => ({
   id, title: id, console: 'NES', condition: '', notes: '', createdAt: 1, updatedAt: 1, ...over,
@@ -19,6 +19,12 @@ it('totals each console, most valuable first, and counts games with no price', (
     { name: 'SNES', games: 1, unpriced: 1, value: 0 },
     { name: 'PS2', games: 1, unpriced: 1, value: 0 },
   ])
+})
+
+it('compares what was paid only for games that also have a value', () => {
+  const owned = [game('a', { paid: 500, value: 900 }), game('gift', { paid: 0, value: 300 }), game('unpriced', { paid: 700 }), game('unknown', { value: 5000 })]
+  expect(paidStats(owned)).toEqual({ games: 3, paid: 1200, compared: { games: 2, paid: 500, value: 1200 } })
+  expect(paidStats([])).toEqual({ games: 0, paid: 0, compared: { games: 0, paid: 0, value: 0 } })
 })
 
 it('names days where the user is, not in UTC', () => {

@@ -21,6 +21,8 @@ import { decide } from './verdict'
 interface Toast {
   message: string
   undo?: () => void
+  /** Something worth doing next. */
+  next?: { label: string; run: () => void }
 }
 
 /** Stands in for a console name in the filters. Real names never start with a space. */
@@ -49,7 +51,7 @@ export function App() {
   const [view, setView] = useState<'own' | 'want' | 'price' | 'stats'>('own')
   const [priceOrder, setPriceOrder] = useState<PriceOrder>('oldest')
   const [chosenConsole, setChosenConsole] = useState('')
-  const [form, setForm] = useState<{ editing?: Game; draft: Draft } | null>(null)
+  const [form, setForm] = useState<{ editing?: Game; draft: Draft; askPaid?: boolean } | null>(null)
   const [quickAdding, setQuickAdding] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const searchBox = useRef<HTMLInputElement>(null)
@@ -123,7 +125,18 @@ export function App() {
 
   async function gotIt(game: Game) {
     await markOwned(game.id)
-    setToast({ message: `${game.title} is now in your collection`, undo: () => void db.games.put(game).then(() => setToast(null)) })
+    const bought = await db.games.get(game.id)
+    setToast({
+      message: `${game.title} is now in your collection`,
+      undo: () => void db.games.put(game).then(() => setToast(null)),
+      next: bought && {
+        label: 'Add price paid',
+        run: () => {
+          setToast(null)
+          setForm({ editing: bought, draft: bought, askPaid: true })
+        },
+      },
+    })
   }
 
   async function savePrice(game: Game, cents: number) {
@@ -293,10 +306,19 @@ export function App() {
         {toast && (
           <div className="toast">
             <span>{toast.message}</span>
-            {toast.undo && (
-              <button type="button" onClick={toast.undo}>
-                Undo
-              </button>
+            {(toast.next || toast.undo) && (
+              <div>
+                {toast.next && (
+                  <button type="button" onClick={toast.next.run}>
+                    {toast.next.label}
+                  </button>
+                )}
+                {toast.undo && (
+                  <button type="button" onClick={toast.undo}>
+                    Undo
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -333,6 +355,7 @@ export function App() {
           editing={form.editing}
           draft={form.draft}
           games={games}
+          askPaid={form.askPaid}
           onClose={() => setForm(null)}
           onSaved={(game, more) => {
             // While adding several, the form shows its own confirmation; a toast would sit behind it.

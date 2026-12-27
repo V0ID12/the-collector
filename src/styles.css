@@ -234,7 +234,9 @@ main > .problem { margin: 0 0 1rem; }
 .dock-buttons .add { flex: 1; }
 .dock-buttons .secondary { background: var(--label); }
 .add { min-height: 3.5rem; font-size: 1.0625rem; box-shadow: 0 6px 18px rgb(20 16 40 / 0.28); }
-.toast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding: 0.25rem 1rem; background: var(--casing); color: var(--casing-ink); border-radius: 6px; overflow-wrap: anywhere; }
+.toast { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; min-height: 3rem; padding: 0.25rem 1rem; background: var(--casing); color: var(--casing-ink); border-radius: 6px; overflow-wrap: anywhere; }
+.toast > span { flex: 1 1 10rem; padding: 0.25rem 0; }
+.toast > div { flex: none; display: flex; gap: 0.5rem; margin-left: auto; }
 .toast button { flex: none; min-height: 2.75rem; padding: 0 0.5rem; background: none; border: 0; color: #b9adff; font-weight: 650; }
 
 /* Full screen on phones, where the keyboard takes half the space; a dialog elsewhere. */

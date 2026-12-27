@@ -4,10 +4,10 @@ import type { Snapshot } from './stats'
 
 const APP = 'the-collector'
 /**
- * 2 added covers and values, 3 added the wishlist, 4 added past totals. An older app refuses a newer file, rather than
+ * 2 added covers and values, 3 added the wishlist, 4 added past totals, 5 added what was paid. An older app refuses a newer file, rather than
  * dropping what it doesn't know or counting wanted games as owned.
  */
-const VERSION = 4
+const VERSION = 5
 
 export function serialize(games: Game[], history: Snapshot[] = []): string {
   return JSON.stringify({ app: APP, version: VERSION, exportedAt: new Date().toISOString(), games, history }, null, 2)
@@ -26,7 +26,7 @@ export function parse(text: string): { games: Game[]; history: Snapshot[] } {
   if (file?.app !== APP || !Array.isArray(file.games)) {
     throw new Error("That file isn't a Collector backup. Choose a backup file you saved from this app.")
   }
-  if (![1, 2, 3, VERSION].includes(file.version as number)) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
+  if (![1, 2, 3, 4, VERSION].includes(file.version as number)) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
   const games = file.games.map((raw, i): Game => {
     const g = raw as Partial<Record<keyof Game, unknown>> | null
     const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
@@ -42,6 +42,7 @@ export function parse(text: string): { games: Game[]; history: Snapshot[] } {
       ...(typeof g.cover === 'string' && /^([\w.-]+\/[^/]+)?$/.test(g.cover) && { cover: g.cover }),
       ...(Number.isSafeInteger(g.value) && (g.value as number) >= 0 && { value: g.value as number }),
       ...(Number.isFinite(g.valuedAt) && { valuedAt: g.valuedAt as number }),
+      ...(Number.isSafeInteger(g.paid) && (g.paid as number) >= 0 && { paid: g.paid as number }),
       ...(typeof g.priceId === 'string' && { priceId: g.priceId }),
       ...(g.wanted === true && { wanted: true as const }),
       ...(Number.isSafeInteger(g.maxPrice) && (g.maxPrice as number) >= 0 && { maxPrice: g.maxPrice as number }),
