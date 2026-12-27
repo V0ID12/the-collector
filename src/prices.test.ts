@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Game } from './games'
-import { gamesToPrice } from './prices'
+import { gamesToPrice, priceQueue } from './prices'
 
 const game = (title: string, value?: number, valuedAt?: number): Game => ({
   id: title, title, console: 'NES', condition: '', notes: '', value, valuedAt, createdAt: 1, updatedAt: 1,
@@ -13,3 +13,11 @@ it('puts undated prices first, then the oldest, with the most valuable leading a
 it('puts the most valuable first', () => expect(titles('highest')).toEqual(['Mega Man', 'Contra', 'Metroid', 'Tetris', 'Free Demo']))
 it('lists games with no price, but not ones worth nothing', () => expect(titles('none')).toEqual(['Paperboy']))
 it('leaves the given list in its own order', () => expect(owned[0].title).toBe('Contra'))
+
+it('prices copies in the same condition together, and skips copies that have a price', () => {
+  const copy = (id: string, title: string, condition: Game['condition'], value?: number): Game => ({ ...game(title, value), id, condition })
+  const shelf = [copy('t1', 'Tetris', 'Game only'), copy('c1', 'Contra', 'Game only'), copy('t2', 'Tetris', 'Complete'), copy('t3', 'Tetris', 'Game only'), copy('c2', 'Contra', 'Game only', 3000)]
+  const queue = priceQueue(shelf).map((copies) => copies.map((g) => g.id).join(' '))
+  expect(queue[0]).toBe('c1')
+  expect(queue.slice(1).sort()).toEqual(['t1 t3', 't2'])
+})

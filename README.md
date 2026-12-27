@@ -18,7 +18,8 @@ npm run dev
 - `src/games.ts`: the game record, the console list and sorting
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format
-- `src/prices.ts`, `src/PriceList.tsx`: the Prices tab, which lists the games to check first
+- `src/prices.ts`, `src/PriceList.tsx`: the Prices tab, which lists the games to check first, and `src/PriceRun.tsx`: pricing
+  games one after another
 - `src/stats.ts`, `src/StatsPage.tsx`, `src/ValueChart.tsx`: the Stats tab. The app keeps one total for each day something
   changed, starting from the first day it ran with this feature
 - `src/spares.ts`, `src/SpareList.tsx`: the Spares list of games owned more than once

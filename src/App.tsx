@@ -15,6 +15,7 @@ import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
 import { parsePrices } from './priceFile'
 import { PriceList } from './PriceList'
+import { PriceRun } from './PriceRun'
 import type { PriceOrder } from './prices'
 import { QuickAdd } from './QuickAdd'
 import { Stats } from './StatsPage'
@@ -62,6 +63,8 @@ export function App() {
   const [page, setPage] = useState<{ id: string; saved?: boolean } | null>(null)
   const [asList, setAsList] = useState(() => localStorage.getItem('show-as') === 'list')
   const [quickAdding, setQuickAdding] = useState(false)
+  /** The games being priced one after another. */
+  const [pricing, setPricing] = useState<Game[] | null>(null)
   const [drawer, setDrawer] = useState<'' | 'menu' | 'add'>('')
   const [toast, setToast] = useState<Toast | null>(null)
   const searchBox = useRef<HTMLInputElement>(null)
@@ -192,11 +195,17 @@ export function App() {
   }
 
   async function savePrice(game: Game, cents: number) {
-    await recordPrice(game.id, cents)
+    await recordPrice([game.id], cents)
     setToast({
       message: cents === game.value ? `${game.title} is still ${formatMoney(cents)}` : `${game.title} is now ${formatMoney(cents)}`,
       undo: () => void db.games.put(game).then(() => setToast(null)),
     })
+  }
+
+  async function startPricing(ids: string[]) {
+    const added = (await db.games.bulkGet(ids)).filter((g) => g !== undefined && g.value === undefined) as Game[]
+    setToast(null)
+    if (added.length) setPricing(added)
   }
 
   async function loadPriceFile(file: File) {
@@ -273,7 +282,7 @@ export function App() {
           <Results query={typed} own={own} want={want} onOpen={openGame} onGotIt={gotIt} onAdd={(wanted) => openNew(typed, wanted)} onAddCopy={addCopy} />
         ) : (
           <>
-            {view === 'price' && owned.length > 0 && <PriceList games={owned} order={priceOrder} onOrder={setPriceOrder} onSave={savePrice} onLoadFile={loadPriceFile} />}
+            {view === 'price' && owned.length > 0 && <PriceList games={owned} order={priceOrder} onOrder={setPriceOrder} onPriceAll={() => setPricing(owned)} onSave={savePrice} onLoadFile={loadPriceFile} />}
             {view === 'stats' && owned.length > 0 && (
               <Stats
                 games={owned}
@@ -424,7 +433,22 @@ export function App() {
           onClose={() => setQuickAdding(false)}
           onAdded={(result) => {
             setQuickAdding(false)
-            setToast({ message: `Added ${countOf(result.count)}`, undo: () => void undoAddMany(result).then(() => setToast(null)) })
+            const ids = [...result.addedIds, ...result.movedFrom.map((g) => g.id)]
+            setToast({
+              message: `Added ${countOf(result.count)}`,
+              undo: () => void undoAddMany(result).then(() => setToast(null)),
+              next: result.count > 0 ? { label: 'Add prices', run: () => void startPricing(ids) } : undefined,
+            })
+          }}
+        />
+      )}
+
+      {pricing && (
+        <PriceRun
+          games={pricing}
+          onClose={(priced, left) => {
+            setPricing(null)
+            if (priced) setToast({ message: `Priced ${countOf(priced)}.${left ? ` ${left} still ${left === 1 ? 'has' : 'have'} no price.` : ''}` })
           }}
         />
       )}

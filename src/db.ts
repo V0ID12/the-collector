@@ -65,9 +65,9 @@ export async function undoAddMany({ addedIds, movedFrom }: AddedMany): Promise<v
 }
 
 /** Record a price as checked now. Checking counts even when the price is the same. */
-export async function recordPrice(id: string, value: number): Promise<void> {
+export async function recordPrice(ids: string[], value: number): Promise<void> {
   const now = Date.now()
-  await db.games.update(id, { value, valuedAt: now, updatedAt: now })
+  await db.games.where('id').anyOf(ids).modify({ value, valuedAt: now, updatedAt: now })
 }
 
 /** Returns the games as they were, so loading can be undone. */

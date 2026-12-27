@@ -48,7 +48,7 @@ describe('buying a wanted game', () => {
 
 it('records a price check, even when the price is unchanged', async () => {
   await db.games.add(game({ value: 3925, valuedAt: 7, priceId: '12139' }))
-  await recordPrice('a', 3925)
+  await recordPrice(['a'], 3925)
   const now = (await db.games.get('a'))!
   expect(now.valuedAt).toBeGreaterThan(7)
   expect(now).toEqual(game({ value: 3925, valuedAt: now.valuedAt, updatedAt: now.valuedAt, priceId: '12139' }))

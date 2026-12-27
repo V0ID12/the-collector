@@ -15,13 +15,15 @@ interface Props {
   games: Game[]
   order: PriceOrder
   onOrder: (order: PriceOrder) => void
+  /** Goes through the games with no price, one after another. */
+  onPriceAll: () => void
   /** Records the price as checked today, even when it hasn't changed. */
   onSave: (game: Game, cents: number) => Promise<void>
   /** Throws an Error whose message can be shown as is. */
   onLoadFile: (file: File) => Promise<void>
 }
 
-export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) {
+export function PriceList({ games, order, onOrder, onPriceAll, onSave, onLoadFile }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState('')
@@ -59,6 +61,11 @@ export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) 
         <p className="problem price-intro" role="alert">
           {error}
         </p>
+      )}
+      {order === 'none' && listed.length > 1 && (
+        <button type="button" className="primary price-all" onClick={onPriceAll}>
+          Price them one by one
+        </button>
       )}
       {listed.length === 0 && <p className="price-intro">{ORDERS.find((o) => o.order === order)!.empty}</p>}
       <ul className="games">
