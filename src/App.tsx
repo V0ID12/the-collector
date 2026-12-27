@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel } from './BackupPanel'
 import { Cover } from './Cover'
-import { findCovers } from './covers'
+import { findCovers, saveListsForOffline } from './covers'
 import { db } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
@@ -51,6 +51,12 @@ export function App() {
     for (const g of games) byConsole.set(g.console, [...(byConsole.get(g.console) ?? []), g])
     return [...byConsole].sort(([a], [b]) => compareConsoles(a, b)).map(([name, list]) => ({ name, list: list.sort(compareTitles) }))
   }, [games])
+
+  // Once the app has settled, save the title lists so suggestions work with no signal.
+  useEffect(() => {
+    const timer = setTimeout(() => void saveListsForOffline().catch(() => {}), 3000)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Match box art for games that have none yet, such as ones added offline.
   useEffect(() => {

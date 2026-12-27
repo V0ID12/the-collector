@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cover } from './Cover'
 import { findCovers } from './covers'
+import { TitleField } from './TitleField'
 import { db } from './db'
 import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Condition, type Game } from './games'
 import { sameTitle } from './match'
@@ -45,8 +46,6 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const inUse = [...new Set([...games.map((g) => g.console), draft.console])].filter(Boolean)
   const custom = inUse.filter((c) => !builtIn.includes(c)).sort(compareConsoles)
   const consoleName = picked === OTHER ? resolveConsole(otherConsole, inUse) : picked
-  const owned = games.filter((g) => g.id !== editing?.id && sameTitle(g.title, title))
-  const sameConsole = owned.filter((g) => g.console === consoleName)
 
   useEffect(() => {
     let current = true
@@ -63,6 +62,10 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   }, [title, consoleName])
 
   const shownCover = cover ?? (found.sure ? found.ids[0] : undefined)
+  // Matching box art catches the same game logged under a shorter name, such as "Zelda Ocarina of Time".
+  const owned = games.filter((g) => g.id !== editing?.id && (sameTitle(g.title, title) || (!!shownCover && g.cover === shownCover)))
+  const sameConsole = owned.filter((g) => g.console === consoleName)
+
   // A different title or console is a different game, so its PriceCharting page no longer applies.
   const samePage = title.trim() === draft.title && consoleName === draft.console
   const priceId = samePage ? draft.priceId : undefined
@@ -142,7 +145,22 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
 
         <div className="field">
           <label htmlFor="title">Title</label>
-          <input id="title" ref={titleBox} type="text" autoComplete="off" enterKeyHint="done" value={title} onChange={(e) => changeGame(() => setTitle(e.target.value))} />
+          <TitleField
+            inputRef={titleBox}
+            title={title}
+            // With no console chosen yet, look through the ones already in the collection.
+            consoles={consoleName ? [consoleName] : inUse}
+            showConsole={!consoleName}
+            games={games}
+            suggestAtOnce={!editing && draft.title !== ''}
+            onType={(text) => changeGame(() => setTitle(text))}
+            onPick={(pick) => {
+              setTitle(pick.title)
+              setPicked(pick.console)
+              setCover(pick.cover)
+              setChoosing(false)
+            }}
+          />
           {!editing && owned.length > 0 && (
             <p className="hint" role="status">
               {sameConsole.length

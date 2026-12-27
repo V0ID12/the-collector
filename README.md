@@ -27,6 +27,7 @@ Save a backup and Restore a backup to move games between devices or addresses.
 - Box art comes from the [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) project. `public/covers`
   holds only the list of names; pictures are downloaded once by the browser, shrunk, and kept for offline use.
   Refresh the lists with `GITHUB_TOKEN=$(gh auth token) node scripts/build-covers.mjs`.
+- The same lists supply the title suggestions (`src/suggest.ts`). The app saves them on the device for offline use.
 - Values are typed in by hand or restored from a backup. The app links to PriceCharting but doesn't read prices from it.
 
 ## Publishing

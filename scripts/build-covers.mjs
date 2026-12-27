@@ -24,7 +24,7 @@ async function list([slug, repo]) {
     // Skip links to other files (mode 120000), modified games, and names with a release date instead of a region.
     if (file.mode === '120000' || !file.path.endsWith('.png') || file.size < 1000) continue
     const name = file.path.slice(0, -4)
-    if (name.includes('[') || UNWANTED.test(name) || /\((?:19|20)\d\d[-)]/.test(name)) continue
+    if (name.includes('[') || UNWANTED.test(name) || /\((?:19|20)\d\d[-)]/.test(name) || /\bRev (?:PRG)?\d|\bRedux\b/.test(name)) continue
     const title = name.replace(/\s*\(.*$/, '').toLowerCase()
     if (!best.has(title) || rank(name) < rank(best.get(title))) best.set(title, name)
   }

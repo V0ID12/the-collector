@@ -1,19 +1,41 @@
 import { COVER_REPOS } from './coverRepos'
 import { db } from './db'
 import { rankCovers } from './match'
+import { suggestTitles, type Suggestion } from './suggest'
 
 /** Height of the saved picture: sharp in the form, and about 20 KB instead of 400. */
 const SAVED_HEIGHT = 360
 
 const indexes = new Map<string, Promise<string[]>>()
+const listUrl = (slug: string) => new URL(`${import.meta.env.BASE_URL}covers/${slug}.json`, location.href).href
+/** Saved lists. Browsers only offer this over HTTPS (or localhost); without it, lists need a connection. */
+const savedLists = async () => ('caches' in window ? caches.open('cover-lists') : undefined)
+
+async function fetchList(slug: string): Promise<Response> {
+  const response = await fetch(listUrl(slug))
+  if (!response.ok) throw new Error(`No cover list for ${slug}`)
+  await (await savedLists())?.put(listUrl(slug), response.clone()).catch(() => {})
+  return response
+}
+
+/** Saves every console's list, so titles can be suggested with no signal. */
+export async function saveListsForOffline(): Promise<void> {
+  const cache = await savedLists()
+  if (!cache) return
+  for (const [slug] of Object.values(COVER_REPOS)) {
+    if (!(await cache.match(listUrl(slug)))) await fetchList(slug)
+  }
+}
 
 function coverNames(slug: string): Promise<string[]> {
   let index = indexes.get(slug)
   if (!index) {
-    index = fetch(`${import.meta.env.BASE_URL}covers/${slug}.json`).then((r) => {
-      if (!r.ok) throw new Error(`No cover list for ${slug}`)
-      return r.json() as Promise<string[]>
-    })
+    index = (async () => {
+      const saved = await (await savedLists())?.match(listUrl(slug))
+      // Use the saved list straight away and refresh it for next time.
+      if (saved) void fetchList(slug).catch(() => {})
+      return (saved ?? (await fetchList(slug))).json() as Promise<string[]>
+    })()
     index.catch(() => indexes.delete(slug)) // Offline: try again next time.
     indexes.set(slug, index)
   }
@@ -27,6 +49,19 @@ export async function findCovers(title: string, console: string): Promise<{ ids:
   const [slug, repo] = source
   const { names, sure } = rankCovers(title, await coverNames(slug))
   return { ids: names.slice(0, 7).map((name) => `${repo}/${name}`), sure }
+}
+
+/** Titles to offer while typing, from the given consoles. Lists that can't be loaded are left out. */
+export async function findTitles(typed: string, consoles: string[]): Promise<Suggestion[]> {
+  const lists = await Promise.all(
+    consoles
+      .filter((c) => COVER_REPOS[c])
+      .map(async (console) => {
+        const [slug, repo] = COVER_REPOS[console]
+        return { console, repo, names: await coverNames(slug).catch(() => []) }
+      }),
+  )
+  return suggestTitles(typed, lists)
 }
 
 async function download(id: string): Promise<Blob> {

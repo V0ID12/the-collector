@@ -36,7 +36,8 @@ export function matches(query: string, title: string): boolean {
   const q = keyWords(query)
   if (!q.length) return false
   // Compare against every word, so a half-typed "th" or "the" still finds "The Lion King".
-  if (q.every((qw) => words(title).some((tw) => tw.startsWith(qw) || canon(tw) === canon(qw)))) return true
+  const all = words(title)
+  if (q.every((qw) => all.some((tw) => tw.startsWith(qw) || canon(tw) === canon(qw)))) return true
 
   const t = keyWords(title)
   // "megaman" / "Mega Man", "fzero" / "F-Zero"
@@ -45,7 +46,7 @@ export function matches(query: string, title: string): boolean {
   if (t.join('').includes(joined) || t.map(canon).join('').includes(q.map(canon).join(''))) return true
 
   // "ff7" / "Final Fantasy VII", "smb3" / "Super Mario Bros. 3"
-  return q.length === 1 && (initials(words(title)).startsWith(joined) || initials(t).startsWith(joined))
+  return q.length === 1 && (initials(all).startsWith(joined) || initials(t).startsWith(joined))
 }
 
 /** Edits needed to turn a into b; swapping two neighbouring letters counts as one. */
@@ -68,7 +69,12 @@ function distance(a: string, b: string): number {
 const allowance = (word: string) => (/\d/.test(word) || word.length < 4 ? 0 : word.length < 8 ? 1 : 2)
 
 function near(typed: string, actual: string): boolean {
-  return distance(typed, actual) <= allowance(typed) || distance(typed, actual.slice(0, typed.length)) <= allowance(typed)
+  const allowed = allowance(typed)
+  if (!allowed) return actual.startsWith(typed)
+  return (
+    distance(typed, actual.slice(0, typed.length)) <= allowed ||
+    (Math.abs(actual.length - typed.length) <= allowed && distance(typed, actual) <= allowed)
+  )
 }
 
 /** A likely misspelling ("zleda"), or a fuller name than the one logged. */
