@@ -1,9 +1,11 @@
 import { CONDITIONS, type Condition, type Game } from './games'
 
 const APP = 'the-collector'
+/** 2 added covers and values. An app that only knows 1 refuses the file rather than silently dropping them. */
+const VERSION = 2
 
 export function serialize(games: Game[]): string {
-  return JSON.stringify({ app: APP, version: 1, exportedAt: new Date().toISOString(), games }, null, 2)
+  return JSON.stringify({ app: APP, version: VERSION, exportedAt: new Date().toISOString(), games }, null, 2)
 }
 
 /** Reads a backup file, or throws an Error whose message can be shown as is. */
@@ -18,7 +20,7 @@ export function parse(text: string): Game[] {
   if (file?.app !== APP || !Array.isArray(file.games)) {
     throw new Error("That file isn't a Collector backup. Choose the .json file you saved from this app.")
   }
-  if (file.version !== 1) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
+  if (file.version !== 1 && file.version !== VERSION) throw new Error('That backup was made by a newer version of the app. Reload the app and try again.')
   return file.games.map((raw, i) => {
     const g = raw as Partial<Record<keyof Game, unknown>> | null
     const text = (v: unknown) => typeof v === 'string' && v.trim() !== ''
@@ -31,6 +33,10 @@ export function parse(text: string): Game[] {
       console: g.console as string,
       condition: CONDITIONS.includes(g.condition as Condition) ? (g.condition as Condition) : '',
       notes: typeof g.notes === 'string' ? g.notes : '',
+      ...(typeof g.cover === 'string' && /^([\w.-]+\/[^/]+)?$/.test(g.cover) && { cover: g.cover }),
+      ...(Number.isSafeInteger(g.value) && (g.value as number) >= 0 && { value: g.value as number }),
+      ...(Number.isFinite(g.valuedAt) && { valuedAt: g.valuedAt as number }),
+      ...(typeof g.priceId === 'string' && { priceId: g.priceId }),
       createdAt: g.createdAt as number,
       updatedAt: g.updatedAt as number,
     }

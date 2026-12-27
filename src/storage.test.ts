@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parse, serialize } from './backup'
 import { db, mergeGames } from './db'
+import { formatMoney, parseMoney, priceLink } from './money'
 import { compareConsoles, compareTitles, resolveConsole, type Game } from './games'
 
 const game = (over: Partial<Game> = {}): Game => ({
@@ -11,12 +12,19 @@ const game = (over: Partial<Game> = {}): Game => ({
 beforeEach(() => db.games.clear())
 
 describe('backup', () => {
-  it('survives a round trip', () => expect(parse(serialize([game()]))).toEqual([game()]))
+  it('survives a round trip', () => {
+    const full = game({ id: 'b', cover: 'Nintendo_-_NES/Contra (USA)', value: 3925, valuedAt: 7, priceId: '12139' })
+    expect(parse(serialize([game(), full, game({ id: 'c', cover: '' })]))).toEqual([game(), full, game({ id: 'c', cover: '' })])
+  })
+  it('still reads backups from before covers and values', () =>
+    expect(parse(serialize([game()]).replace('"version": 2', '"version": 1'))).toEqual([game()]))
+  it('ignores unusable covers and values', () =>
+    expect(parse(serialize([game({ cover: '../../x/y', value: -5 })]))).toEqual([game()]))
   it.each(['nope', 'null', '[]', '{}', '{"app":"other","version":1,"games":[]}'])('rejects %s', (text) =>
     expect(() => parse(text)).toThrow("isn't a Collector backup"))
   it('rejects a damaged game rather than restoring part of a file', () =>
     expect(() => parse(serialize([game(), { ...game(), title: '' }]))).toThrow('Game 2'))
-  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":2,"games":[]}')).toThrow('newer version'))
+  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":3,"games":[]}')).toThrow('newer version'))
 })
 
 describe('restore', () => {
@@ -40,4 +48,15 @@ it('reuses console spellings and puts custom consoles last', () => {
   expect(resolveConsole(' snes ', [])).toBe('SNES')
   expect(resolveConsole('msx', ['MSX'])).toBe('MSX')
   expect(['MSX', 'PS1', 'NES'].sort(compareConsoles)).toEqual(['NES', 'PS1', 'MSX'])
+})
+
+it('reads and writes amounts', () => {
+  expect(['$1,234.50', '24.99', '7', '.5', '', '  '].map(parseMoney)).toEqual([123450, 2499, 700, 50, undefined, undefined])
+  expect(['abc', '1.234', '-3', '1.2.3', '.'].map(parseMoney)).toEqual([null, null, null, null, null])
+  expect(formatMoney(129578)).toBe('$1,295.78')
+})
+
+it('links to the exact PriceCharting page when known, otherwise a search', () => {
+  expect(priceLink({ title: 'Contra', console: 'NES', priceId: '12139' })).toBe('https://www.pricecharting.com/game/12139')
+  expect(priceLink({ title: 'Q&A', console: 'NES' })).toBe('https://www.pricecharting.com/search-products?type=prices&q=Q%26A+NES')
 })

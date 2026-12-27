@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Cover } from './Cover'
+import { findCovers } from './covers'
 import { db } from './db'
 import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Condition, type Game } from './games'
 import { sameTitle } from './match'
+import { formatMoney, parseMoney, priceLink } from './money'
 
 export type Draft = Pick<Game, 'title' | 'console'> & Partial<Game>
 
@@ -24,6 +27,11 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const [otherConsole, setOtherConsole] = useState('')
   const [condition, setCondition] = useState<Condition | ''>(draft.condition ?? '')
   const [notes, setNotes] = useState(draft.notes ?? '')
+  const [value, setValue] = useState(draft.value === undefined ? '' : (draft.value / 100).toFixed(2))
+  /** The cover in use; undefined lets the app pick one for the title. */
+  const [cover, setCover] = useState(draft.cover)
+  const [found, setFound] = useState<{ ids: string[]; sure: boolean }>({ ids: [], sure: false })
+  const [choosing, setChoosing] = useState(false)
   const [error, setError] = useState('')
   const [justAdded, setJustAdded] = useState('')
   const busy = useRef(false)
@@ -40,6 +48,31 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
   const owned = games.filter((g) => g.id !== editing?.id && sameTitle(g.title, title))
   const sameConsole = owned.filter((g) => g.console === consoleName)
 
+  useEffect(() => {
+    let current = true
+    const timer = setTimeout(() => {
+      findCovers(title, consoleName).then(
+        (result) => current && setFound(result),
+        () => current && setFound({ ids: [], sure: false }),
+      )
+    }, 250)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [title, consoleName])
+
+  const shownCover = cover ?? (found.sure ? found.ids[0] : undefined)
+  // A different title or console is a different game, so its PriceCharting page no longer applies.
+  const samePage = title.trim() === draft.title && consoleName === draft.console
+  const priceId = samePage ? draft.priceId : undefined
+
+  function changeGame(change: () => void) {
+    change()
+    setCover(undefined)
+    setChoosing(false)
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy.current) return
@@ -47,6 +80,8 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
     const cleanTitle = title.trim().replace(/\s+/g, ' ')
     if (!cleanTitle) return setError('Enter the game title.')
     if (!consoleName) return setError('Choose a console.')
+    const cents = parseMoney(value)
+    if (cents === null) return setError('Enter the value as an amount, such as 24.99.')
 
     busy.current = true
     const now = Date.now()
@@ -56,6 +91,10 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
       console: consoleName,
       condition,
       notes: notes.trim(),
+      cover: shownCover,
+      value: cents,
+      valuedAt: cents === undefined ? undefined : cents === editing?.value ? editing.valuedAt : now,
+      priceId,
       createdAt: editing?.createdAt ?? now,
       updatedAt: now,
     }
@@ -75,6 +114,9 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
       // Keep the console and condition: people log a shelf at a time.
       setTitle('')
       setNotes('')
+      setValue('')
+      setCover(undefined)
+      setChoosing(false)
       setError('')
       setPicked(consoleName)
       setJustAdded(`${game.title} (${game.console})`)
@@ -100,7 +142,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
 
         <div className="field">
           <label htmlFor="title">Title</label>
-          <input id="title" ref={titleBox} type="text" autoComplete="off" enterKeyHint="done" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input id="title" ref={titleBox} type="text" autoComplete="off" enterKeyHint="done" value={title} onChange={(e) => changeGame(() => setTitle(e.target.value))} />
           {!editing && owned.length > 0 && (
             <p className="hint" role="status">
               {sameConsole.length
@@ -112,7 +154,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
 
         <div className="field">
           <label htmlFor="console">Console</label>
-          <select id="console" value={picked} onChange={(e) => setPicked(e.target.value)}>
+          <select id="console" value={picked} onChange={(e) => changeGame(() => setPicked(e.target.value))}>
             <option value="">Choose a console</option>
             {custom.length > 0 && (
               <optgroup label="Added by you">
@@ -135,6 +177,37 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
           )}
         </div>
 
+        {(shownCover || found.ids.length > 0) && (
+          <div className="field">
+            <div className="cover-row">
+              <Cover id={shownCover} />
+              <div>
+                <p>{shownCover ? 'Box art' : 'No box art chosen'}</p>
+                <button type="button" className="quiet" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+                  {choosing ? 'Done' : shownCover ? 'Change' : 'Choose'}
+                </button>
+              </div>
+            </div>
+            {choosing && (
+              <div className="cover-choices">
+                {found.ids.map((id) => {
+                  const name = id.slice(id.indexOf('/') + 1)
+                  return (
+                    <button key={id} type="button" aria-pressed={id === shownCover} onClick={() => setCover(id)}>
+                      <Cover id={id} />
+                      <span>{name}</span>
+                    </button>
+                  )
+                })}
+                <button type="button" aria-pressed={cover === ''} onClick={() => setCover('')}>
+                  <Cover />
+                  <span>No box art</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <fieldset className="field">
           <legend>
             Condition <span>optional</span>
@@ -154,6 +227,25 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
             ))}
           </div>
         </fieldset>
+
+        <div className="field">
+          <label htmlFor="value">
+            Value in dollars <span>optional</span>
+          </label>
+          <input id="value" type="text" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="0.00" value={value} onChange={(e) => setValue(e.target.value)} />
+          <p className="value-help">
+            {editing?.value !== undefined && editing.valuedAt !== undefined && (
+              <>
+                {formatMoney(editing.value)} as of {new Date(editing.valuedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}.{' '}
+              </>
+            )}
+            {title.trim() && consoleName && (
+              <a href={priceLink({ title: title.trim(), console: consoleName, priceId })} target="_blank" rel="noreferrer">
+                Check the price on PriceCharting
+              </a>
+            )}
+          </p>
+        </div>
 
         <div className="field">
           <label htmlFor="notes">

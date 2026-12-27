@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel } from './BackupPanel'
+import { Cover } from './Cover'
+import { findCovers } from './covers'
 import { db } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
 import { search } from './match'
+import { formatMoney } from './money'
 
 interface Toast {
   message: string
@@ -12,6 +15,15 @@ interface Toast {
 }
 
 const countOf = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
+
+/** "50 games, $718.40". The amount covers only games that have a value. */
+function summarize(games: Game[]): string {
+  const total = games.reduce((sum, g) => sum + (g.value ?? 0), 0)
+  return total ? `${countOf(games.length)}, ${formatMoney(total)}` : countOf(games.length)
+}
+
+/** Games already looked up this session, so ones without box art aren't searched for again and again. */
+const lookedUp = new Set<string>()
 
 export function App() {
   const loaded = useLiveQuery(async () => {
@@ -40,6 +52,25 @@ export function App() {
     return [...byConsole].sort(([a], [b]) => compareConsoles(a, b)).map(([name, list]) => ({ name, list: list.sort(compareTitles) }))
   }, [games])
 
+  // Match box art for games that have none yet, such as ones added offline.
+  useEffect(() => {
+    for (const g of games) {
+      const key = `${g.id} ${g.title} ${g.console}`
+      if (g.cover !== undefined || lookedUp.has(key)) continue
+      lookedUp.add(key)
+      findCovers(g.title, g.console).then(
+        async ({ ids, sure }) => {
+          if (!sure) return
+          await db.games.where('id').equals(g.id).modify((now) => {
+            // It may have been edited while we were looking.
+            if (now.cover === undefined && now.title === g.title && now.console === g.console) now.cover = ids[0]
+          })
+        },
+        () => lookedUp.delete(key),
+      )
+    }
+  }, [games])
+
   // Deleting a console's last game must not leave an invisible filter behind.
   const activeConsole = shelves.some((s) => s.name === chosenConsole) ? chosenConsole : ''
   const typed = query.trim()
@@ -65,7 +96,7 @@ export function App() {
         <div className="top-inner">
           <div className="brand">
             <h1>The Collector</h1>
-            <p>{countOf(games.length)}</p>
+            <p>{summarize(games)}</p>
           </div>
           <div className="search">
             <label htmlFor="search">Do I have it?</label>
@@ -137,7 +168,7 @@ export function App() {
               .map((s) => (
                 <section key={s.name} className="shelf">
                   <h2>
-                    {s.name} <span>{countOf(s.list.length)}</span>
+                    {s.name} <span>{summarize(s.list)}</span>
                   </h2>
                   <GameList games={s.list} onOpen={openGame} />
                 </section>
@@ -247,12 +278,14 @@ function GameList({ games, onOpen, showConsole }: { games: Game[]; onOpen: (game
       {games.map((g) => (
         <li key={g.id}>
           <button type="button" className="spine" data-maker={makerOf(g.console)} onClick={() => onOpen(g)}>
+            <Cover id={g.cover} />
             <span className="spine-text">
               <span className="title">{g.title}</span>
               {g.notes && <span className="notes">{g.notes}</span>}
             </span>
             <span className="meta">
               {showConsole && <span className="console">{g.console}</span>}
+              {g.value !== undefined && <span className="value">{formatMoney(g.value)}</span>}
               {g.condition && <span>{g.condition}</span>}
             </span>
           </button>

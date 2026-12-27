@@ -7,6 +7,13 @@ export interface Game {
   console: string
   condition: Condition | ''
   notes: string
+  /** Box art to show. '' means the user wants none; undefined means none has been matched yet. */
+  cover?: string
+  /** What this copy is worth, in cents, and when that was recorded. */
+  value?: number
+  valuedAt?: number
+  /** PriceCharting's number for the game, for a direct link. */
+  priceId?: string
   /** Milliseconds since 1970. `updatedAt` decides which version wins on restore. */
   createdAt: number
   updatedAt: number

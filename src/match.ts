@@ -100,3 +100,34 @@ export function search(games: Game[], query: string): SearchResult {
     close: found.length ? [] : games.filter((g) => almostMatches(query, g.title)).sort(compareTitles),
   }
 }
+
+/**
+ * Picks box art names for a title, best first. `sure` means the first is safe to use without asking:
+ * the same title, or a slightly longer form that beats every other ("Madden 99" for "Madden NFL 99").
+ */
+export function rankCovers(title: string, names: string[]): { names: string[]; sure: boolean } {
+  const wanted = keyWords(title).map(canon)
+  const scored = []
+  for (const name of names) {
+    const base = name.replace(/\s*\(.*$/, '')
+    // An American box with a subtitle beats a foreign box with the exact title.
+    const foreign = /\((?![^)]*(USA|World))/.test(name) ? 2 : 0
+    if (sameTitle(base, title) || sameTitle(base.split(' - ')[0], title)) {
+      scored.push({ name, score: foreign + (sameTitle(base, title) ? 0 : 1) })
+      continue
+    }
+    const has = keyWords(base).map(canon)
+    const missing = wanted.filter((w) => !has.includes(w))
+    const extra = has.filter((w) => !wanted.includes(w))
+    if (!wanted.length || missing.length > wanted.length / 2) continue
+    // A different number means a different game, except the 64 that N64 titles often carry.
+    const numbered = [...missing, ...extra].some((w) => /^\d+$/.test(w) && w !== '64')
+    scored.push({ name, score: missing.length * 10 + extra.length + (numbered ? 5 : 0) + foreign })
+  }
+  scored.sort((a, b) => a.score - b.score || a.name.length - b.name.length)
+  const [first, second] = scored
+  return {
+    names: scored.map((s) => s.name),
+    sure: !!first && (first.score === 0 || (first.score <= 3 && first.score < (second?.score ?? Infinity))),
+  }
+}

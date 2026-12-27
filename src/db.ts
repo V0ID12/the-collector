@@ -1,8 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Game } from './games'
 
-export const db = new Dexie('the-collector') as Dexie & { games: EntityTable<Game, 'id'> }
+export const db = new Dexie('the-collector') as Dexie & {
+  games: EntityTable<Game, 'id'>
+  /** Small copies of box art, kept so covers show offline. Can always be downloaded again. */
+  covers: EntityTable<{ id: string; picture: Blob }, 'id'>
+}
 db.version(1).stores({ games: 'id' })
+db.version(2).stores({ games: 'id', covers: 'id' })
 
 /** Newest version of each game wins. Nothing in the collection is removed. */
 export async function mergeGames(incoming: Game[]): Promise<{ added: number; updated: number }> {
