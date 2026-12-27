@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
 import { Cover } from './Cover'
+import { CoverPanel } from './CoverPanel'
 import { findCovers, saveListsForOffline } from './covers'
 import { db, loadPrices, markOwned, recordHistory, recordPrice, undoAddMany } from './db'
 import { Drawer } from './Drawer'
@@ -424,6 +425,7 @@ export function App() {
           <p>{summarize(owned)}</p>
         </div>
         {!loaded.failed && <BackupPanel count={games.length} backup={backup} />}
+        {!loaded.failed && <CoverPanel games={games} onDone={(message) => setToast({ message })} />}
       </Drawer>
 
       {quickAdding && (

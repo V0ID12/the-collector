@@ -75,13 +75,6 @@ export function BackupPanel({ count, backup }: { count: number; backup: Backup }
           }}
         />
       </div>
-      <p className="credits">
-        Box art comes from the{' '}
-        <a href="https://github.com/libretro-thumbnails/libretro-thumbnails" target="_blank" rel="noreferrer">
-          libretro-thumbnails
-        </a>{' '}
-        project.
-      </p>
       {error && (
         <p className="problem" role="alert">
           {error}

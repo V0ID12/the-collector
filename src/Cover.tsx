@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadCover } from './covers'
+import { loadCover, savedEvent } from './covers'
 
 /** Decorative: the title is always written next to it. Loads only once it's near the screen. */
 export function Cover({ id }: { id?: string }) {
@@ -9,11 +9,16 @@ export function Cover({ id }: { id?: string }) {
   useEffect(() => {
     if (!id || !box.current) return
     let current = true
+    const load = () =>
+      loadCover(id).then(
+        (url) => current && setShown({ id, url }),
+        () => current && addEventListener(savedEvent(id), load, { once: true }),
+      )
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return
         observer.disconnect()
-        loadCover(id).then((url) => current && setShown({ id, url }), () => {})
+        void load()
       },
       { rootMargin: '300px' },
     )
@@ -21,6 +26,7 @@ export function Cover({ id }: { id?: string }) {
     return () => {
       current = false
       observer.disconnect()
+      removeEventListener(savedEvent(id), load)
     }
   }, [id])
 

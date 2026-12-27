@@ -28,6 +28,7 @@ npm run dev
 - `src/reminder.ts`: when to remind that games aren't backed up
 - `src/App.tsx`, `src/GameForm.tsx`, `src/BackupPanel.tsx`: the screens. Backups are in the menu at the top right
 - `src/GameGrid.tsx`, `src/GameList.tsx`: your games as box art or as a list, and `src/GamePage.tsx`: the page for one game
+- `src/saveCovers.ts`, `src/CoverPanel.tsx`: saving all the box art at once, from the menu
 - `src/TabBar.tsx`, `src/Drawer.tsx`: the tabs at the bottom, and the panel that the menu and Add open in
 
 Games are stored only in the browser they were added in. Each web address has its own separate collection, so use

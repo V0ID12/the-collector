@@ -1,6 +1,7 @@
 import { COVER_REPOS } from './coverRepos'
 import { db } from './db'
 import { rankCovers } from './match'
+import { CoverMissing } from './saveCovers'
 import { suggestTitles, type Suggestion, type TitleList } from './suggest'
 
 /** Height of the saved picture: sharp in the form, and about 20 KB instead of 400. */
@@ -73,9 +74,16 @@ export async function findTitles(typed: string, consoles: string[]): Promise<Sug
 async function download(id: string): Promise<Blob> {
   const slash = id.indexOf('/')
   const file = `${encodeURIComponent(id.slice(slash + 1))}.png`
-  const response = await fetch(`https://raw.githubusercontent.com/libretro-thumbnails/${id.slice(0, slash)}/master/Named_Boxarts/${file}`)
+  const response = await fetch(`https://raw.githubusercontent.com/libretro-thumbnails/${id.slice(0, slash)}/master/Named_Boxarts/${file}`, {
+    // A stalled download would hold up the ones waiting behind it.
+    signal: 'timeout' in AbortSignal ? AbortSignal.timeout(60_000) : undefined,
+  })
+  if (response.status === 404) throw new CoverMissing(id)
   if (!response.ok) throw new Error(`Cover ${response.status}`)
-  const picture = await createImageBitmap(await response.blob())
+  const image = await response.blob()
+  const picture = await createImageBitmap(image).catch(() => {
+    throw new CoverMissing(id)
+  })
   const scale = Math.min(1, SAVED_HEIGHT / picture.height)
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(picture.width * scale)
@@ -99,6 +107,17 @@ async function takeTurn<T>(work: () => Promise<T>): Promise<T> {
     if (next) next()
     else running--
   }
+}
+
+/** Announced when a cover is saved, for places that tried to show it and couldn't. */
+export const savedEvent = (id: string) => `cover-saved ${id}`
+
+/** Saves a cover on this device without showing it. Unlike loadCover, it fails if there's no room. */
+export async function saveCover(id: string): Promise<void> {
+  if (await db.covers.where('id').equals(id).count()) return
+  const picture = await takeTurn(() => download(id))
+  await db.covers.put({ id, picture })
+  dispatchEvent(new Event(savedEvent(id)))
 }
 
 const loaded = new Map<string, Promise<string>>()
