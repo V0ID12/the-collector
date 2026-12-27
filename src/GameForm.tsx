@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cover } from './Cover'
 import { findCovers } from './covers'
+import { formatDate } from './dates'
 import { TitleField } from './TitleField'
 import { db } from './db'
 import { CONDITIONS, CONSOLES, compareConsoles, newId, resolveConsole, type Condition, type Game } from './games'
@@ -291,7 +292,7 @@ export function GameForm({ editing, draft, games, onClose, onSaved, onDelete }: 
           <p className="value-help">
             {!wanted && editing?.value !== undefined && editing.valuedAt !== undefined && (
               <>
-                {formatMoney(editing.value)} as of {new Date(editing.valuedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}.{' '}
+                {formatMoney(editing.value)} as of {formatDate(editing.valuedAt)}.{' '}
               </>
             )}
             {title.trim() && consoleName && (

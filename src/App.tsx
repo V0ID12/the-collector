@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
 import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
-import { db, markOwned } from './db'
+import { db, markOwned, recordPrice } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
+import { PriceList } from './PriceList'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
@@ -36,7 +37,7 @@ export function App() {
     }
   })
   const [query, setQuery] = useState('')
-  const [view, setView] = useState<'own' | 'want'>('own')
+  const [view, setView] = useState<'own' | 'want' | 'price'>('own')
   const [chosenConsole, setChosenConsole] = useState('')
   const [form, setForm] = useState<{ editing?: Game; draft: Draft } | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -106,6 +107,14 @@ export function App() {
   async function gotIt(game: Game) {
     await markOwned(game.id)
     setToast({ message: `${game.title} is now in your collection`, undo: () => void db.games.put(game).then(() => setToast(null)) })
+  }
+
+  async function savePrice(game: Game, cents: number) {
+    await recordPrice(game.id, cents)
+    setToast({
+      message: cents === game.value ? `${game.title} is still ${formatMoney(cents)}` : `${game.title} is now ${formatMoney(cents)}`,
+      undo: () => void db.games.put(game).then(() => setToast(null)),
+    })
   }
 
   if (!loaded) return null
@@ -180,7 +189,11 @@ export function App() {
               <button type="button" aria-pressed={view === 'want'} onClick={() => setView('want')}>
                 Wishlist <span>{wanted.length}</span>
               </button>
+              <button type="button" aria-pressed={view === 'price'} onClick={() => setView('price')}>
+                Prices
+              </button>
             </div>
+            {view === 'price' && owned.length > 0 && <PriceList games={owned} onSave={savePrice} />}
             {shelves.length === 0 && (
               <section className="empty">
                 <h2>{view === 'want' ? 'Nothing on your wishlist yet' : 'No games logged yet'}</h2>
@@ -191,7 +204,7 @@ export function App() {
                 </p>
               </section>
             )}
-            {shelves.length > 1 && (
+            {view !== 'price' && shelves.length > 1 && (
               <div className="filters" role="group" aria-label="Show one console">
                 <button type="button" aria-pressed={!activeConsole} onClick={() => setChosenConsole('')}>
                   All
@@ -203,7 +216,7 @@ export function App() {
                 ))}
               </div>
             )}
-            {shelves
+            {(view === 'price' ? [] : shelves)
               .filter((s) => !activeConsole || s.name === activeConsole)
               .map((s) => (
                 <section key={s.name} className="shelf">

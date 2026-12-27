@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
+import { formatDate } from './dates'
 import type { Backup } from './useBackup'
-
-const dateOf = (time: number) => new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 /** Shown above the collection once enough has changed since the last backup. */
 export function BackupReminder({ backup }: { backup: Backup }) {
@@ -12,7 +11,7 @@ export function BackupReminder({ backup }: { backup: Backup }) {
         {unsaved} new or changed {unsaved === 1 ? "game isn't" : "games aren't"} backed up
       </h2>
       <p>
-        Without a backup, losing this device means losing {unsaved === 1 ? 'it' : 'them'}. {last ? `Your last backup was ${dateOf(last)}.` : "You haven't made a backup yet."}
+        Without a backup, losing this device means losing {unsaved === 1 ? 'it' : 'them'}. {last ? `Your last backup was ${formatDate(last)}.` : "You haven't made a backup yet."}
       </p>
       <div className="backup-actions">
         <button type="button" className="secondary" onClick={() => void backup.backUp()}>
@@ -51,7 +50,7 @@ export function BackupPanel({ count, backup }: { count: number; backup: Backup }
               {unsaved} {unsaved === 1 ? "game isn't" : "games aren't"} in a backup yet.
             </strong>
           ) : (
-            `Your latest backup, from ${dateOf(last)}, includes every game.`
+            `Your latest backup, from ${formatDate(last)}, includes every game.`
           ))}{' '}
         {count > 0 && 'Keep a copy somewhere else, such as your email or cloud storage.'}
       </p>

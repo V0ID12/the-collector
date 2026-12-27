@@ -14,6 +14,12 @@ export async function markOwned(id: string): Promise<void> {
   await db.games.update(id, { wanted: undefined, maxPrice: undefined, updatedAt: Date.now() })
 }
 
+/** Record a price as checked now. Checking counts even when the price is the same. */
+export async function recordPrice(id: string, value: number): Promise<void> {
+  const now = Date.now()
+  await db.games.update(id, { value, valuedAt: now, updatedAt: now })
+}
+
 /** Newest version of each game wins. Nothing in the collection is removed. */
 export async function mergeGames(incoming: Game[]): Promise<{ added: number; updated: number }> {
   return db.transaction('rw', db.games, async () => {

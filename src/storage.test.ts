@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parse, serialize } from './backup'
-import { db, markOwned, mergeGames } from './db'
+import { db, markOwned, mergeGames, recordPrice } from './db'
 import { formatMoney, parseMoney, priceLink } from './money'
 import { compareConsoles, compareTitles, resolveConsole, type Game } from './games'
 
@@ -44,6 +44,14 @@ describe('buying a wanted game', () => {
     expect(now).not.toHaveProperty('wanted')
     expect(await mergeGames([wanted])).toEqual({ added: 0, updated: 0 })
   })
+})
+
+it('records a price check, even when the price is unchanged', async () => {
+  await db.games.add(game({ value: 3925, valuedAt: 7, priceId: '12139' }))
+  await recordPrice('a', 3925)
+  const now = (await db.games.get('a'))!
+  expect(now.valuedAt).toBeGreaterThan(7)
+  expect(now).toEqual(game({ value: 3925, valuedAt: now.valuedAt, updatedAt: now.valuedAt, priceId: '12139' }))
 })
 
 describe('restore', () => {
