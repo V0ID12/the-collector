@@ -122,7 +122,7 @@ export function App() {
     const { before, missing } = await loadPrices(parsePrices(await file.text()))
     const manual = missing ? ` ${countOf(missing)} ${missing === 1 ? "isn't" : "aren't"} in the file.` : ''
     if (!before.length) {
-      setToast({ message: missing === owned.length ? 'None of your games are in that price file.' : `Your prices are already as new as that file.${manual}` })
+      setToast({ message: missing === owned.length ? 'No games matched. The title, console and condition must be the same as in the file.' : `Your prices are already as new as that file.${manual}` })
       return
     }
     const total = (list: Game[]) => formatMoney(list.reduce((sum, g) => sum + (g.wanted ? 0 : (g.value ?? 0)), 0))

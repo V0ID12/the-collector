@@ -1,9 +1,10 @@
 import { CONDITIONS, type Condition, type Game } from './games'
+import { sameTitle } from './match'
 
 /** Prices read elsewhere on one day. Unlike a backup, loading one can only change prices. */
 export interface PriceFile {
   checkedAt: number
-  prices: { priceId: string; condition: Condition; value: number }[]
+  prices: { priceId: string; title: string; console: string; condition: Condition; value: number }[]
 }
 
 export function parsePrices(text: string): PriceFile {
@@ -19,7 +20,7 @@ export function parsePrices(text: string): PriceFile {
   if (file.kind !== 'prices' || !Array.isArray(file.prices) || !Number.isFinite(file.checkedAt)) throw wrong
   if (file.version !== 1) throw new Error('That price file was made for a newer version of the app. Reload the app and try again.')
   for (const p of file.prices as Partial<PriceFile['prices'][number]>[]) {
-    if (typeof p?.priceId !== 'string' || !CONDITIONS.includes(p.condition as Condition) || !Number.isSafeInteger(p.value) || p.value! < 0) {
+    if (typeof p?.priceId !== 'string' || typeof p.title !== 'string' || typeof p.console !== 'string' || !CONDITIONS.includes(p.condition as Condition) || !Number.isSafeInteger(p.value) || p.value! < 0) {
       throw new Error('That price file is damaged, so nothing was changed.')
     }
   }
@@ -27,18 +28,24 @@ export function parsePrices(text: string): PriceFile {
 }
 
 /**
- * Owned games with their new prices, matched on PriceCharting's number and the condition.
+ * Owned games with their new prices, matched on condition and PriceCharting's number. Games without a number,
+ * such as ones typed in by hand, are matched on title and console, and given the number for next time.
  * A price recorded after the file was made is kept. `missing` counts owned games the file has no price for.
  */
 export function newPrices(games: Game[], file: PriceFile, now: number): { changed: Game[]; missing: number } {
-  const key = (g: { priceId?: string; condition: string }) => `${g.priceId} ${g.condition}`
-  const prices = new Map(file.prices.map((p) => [key(p), p.value]))
-  const owned = games.filter((g) => !g.wanted)
-  const listed = owned.filter((g) => g.priceId && prices.has(key(g)))
-  return {
-    changed: listed
-      .filter((g) => (g.valuedAt ?? 0) < file.checkedAt)
-      .map((g) => ({ ...g, value: prices.get(key(g)), valuedAt: file.checkedAt, updatedAt: now })),
-    missing: owned.length - listed.length,
+  const priceOf = (g: Game) =>
+    file.prices.find(
+      (p) => p.condition === g.condition && (g.priceId ? p.priceId === g.priceId : p.console === g.console && sameTitle(p.title, g.title)),
+    )
+  const changed: Game[] = []
+  let missing = 0
+  for (const g of games) {
+    if (g.wanted) continue
+    const price = priceOf(g)
+    if (!price) missing++
+    else if ((g.valuedAt ?? 0) < file.checkedAt) {
+      changed.push({ ...g, value: price.value, valuedAt: file.checkedAt, priceId: price.priceId, updatedAt: now })
+    }
   }
+  return { changed, missing }
 }
