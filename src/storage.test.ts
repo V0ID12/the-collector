@@ -14,24 +14,24 @@ beforeEach(() => db.games.clear())
 describe('backup', () => {
   it('survives a round trip', () => {
     const full = game({ id: 'b', cover: 'Nintendo_-_NES/Contra (USA)', value: 3925, valuedAt: 7, priceId: '12139' })
-    expect(parse(serialize([game(), full, game({ id: 'c', cover: '' })]))).toEqual([game(), full, game({ id: 'c', cover: '' })])
+    expect(parse(serialize([game(), full, game({ id: 'c', cover: '' })])).games).toEqual([game(), full, game({ id: 'c', cover: '' })])
   })
   it('keeps wanted games on the wishlist', () => {
     const wanted = game({ condition: '', wanted: true, maxPrice: 4000 })
-    expect(parse(serialize([wanted]))).toEqual([wanted])
+    expect(parse(serialize([wanted])).games).toEqual([wanted])
   })
-  it.each([1, 2])('still reads version %i backups', (version) => {
-    const old = serialize([game()]).replace('"version": 3', `"version": ${version}`)
+  it.each([1, 2, 3])('still reads version %i backups', (version) => {
+    const old = serialize([game()]).replace('"version": 4', `"version": ${version}`)
     expect(old).toContain(`"version": ${version}`)
-    expect(parse(old)).toEqual([game()])
+    expect(parse(old).games).toEqual([game()])
   })
   it('ignores unusable covers and values', () =>
-    expect(parse(serialize([game({ cover: '../../x/y', value: -5, maxPrice: -1, wanted: 'no' as never })]))).toEqual([game()]))
+    expect(parse(serialize([game({ cover: '../../x/y', value: -5, maxPrice: -1, wanted: 'no' as never })])).games).toEqual([game()]))
   it.each(['nope', 'null', '[]', '{}', '{"app":"other","version":1,"games":[]}'])('rejects %s', (text) =>
     expect(() => parse(text)).toThrow("isn't a Collector backup"))
   it('rejects a damaged game rather than restoring part of a file', () =>
     expect(() => parse(serialize([game(), { ...game(), title: '' }]))).toThrow('Game 2'))
-  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":4,"games":[]}')).toThrow('newer version'))
+  it('rejects a newer format', () => expect(() => parse('{"app":"the-collector","version":5,"games":[]}')).toThrow('newer version'))
 })
 
 describe('buying a wanted game', () => {

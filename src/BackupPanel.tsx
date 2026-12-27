@@ -14,7 +14,7 @@ export function BackupReminder({ backup }: { backup: Backup }) {
         If you lose this device, you lose {unsaved === 1 ? 'that change' : 'those changes'}. {last ? `Your last backup was ${formatDate(last)}.` : "You haven't made a backup yet."}
       </p>
       <div className="backup-actions">
-        <button type="button" className="secondary" onClick={backup.backUp}>
+        <button type="button" className="secondary" onClick={() => void backup.backUp()}>
           Back up now
         </button>
         <button type="button" className="quiet" onClick={backup.later}>
@@ -56,7 +56,7 @@ export function BackupPanel({ count, backup }: { count: number; backup: Backup }
       </p>
       <div className="backup-actions">
         {count > 0 && (
-          <button type="button" className="secondary" onClick={backup.backUp}>
+          <button type="button" className="secondary" onClick={() => void backup.backUp()}>
             Save a backup
           </button>
         )}

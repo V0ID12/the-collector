@@ -13,16 +13,17 @@ const ORDERS: { order: PriceOrder; label: string; empty: string }[] = [
 
 interface Props {
   games: Game[]
+  order: PriceOrder
+  onOrder: (order: PriceOrder) => void
   /** Records the price as checked today, even when it hasn't changed. */
   onSave: (game: Game, cents: number) => Promise<void>
   /** Throws an Error whose message can be shown as is. */
   onLoadFile: (file: File) => Promise<void>
 }
 
-export function PriceList({ games, onSave, onLoadFile }: Props) {
+export function PriceList({ games, order, onOrder, onSave, onLoadFile }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
-  const [order, setOrder] = useState<PriceOrder>('oldest')
   const [openId, setOpenId] = useState('')
   const listed = useMemo(() => gamesToPrice(games, order), [games, order])
 
@@ -51,7 +52,7 @@ export function PriceList({ games, onSave, onLoadFile }: Props) {
       )}
       <div className="filters" role="group" aria-label="Order">
         {ORDERS.map((o) => (
-          <button key={o.order} type="button" aria-pressed={o.order === order} onClick={() => setOrder(o.order)}>
+          <button key={o.order} type="button" aria-pressed={o.order === order} onClick={() => onOrder(o.order)}>
             {o.label}
             {o.order === 'none' && <span>{games.filter((g) => g.value === undefined).length}</span>}
           </button>

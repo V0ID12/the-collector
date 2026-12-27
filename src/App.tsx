@@ -1,16 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
-import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
-import { db, loadPrices, markOwned, recordPrice, undoAddMany } from './db'
+import { db, loadPrices, markOwned, recordHistory, recordPrice, undoAddMany } from './db'
 import { GameForm, type Draft } from './GameForm'
-import { compareConsoles, compareTitles, makerOf, type Game } from './games'
+import { GameList } from './GameList'
+import { compareConsoles, compareTitles, type Game } from './games'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
 import { parsePrices } from './priceFile'
 import { PriceList } from './PriceList'
+import type { PriceOrder } from './prices'
 import { QuickAdd } from './QuickAdd'
+import { Stats } from './StatsPage'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
 
@@ -39,7 +41,8 @@ export function App() {
     }
   })
   const [query, setQuery] = useState('')
-  const [view, setView] = useState<'own' | 'want' | 'price'>('own')
+  const [view, setView] = useState<'own' | 'want' | 'price' | 'stats'>('own')
+  const [priceOrder, setPriceOrder] = useState<PriceOrder>('oldest')
   const [chosenConsole, setChosenConsole] = useState('')
   const [form, setForm] = useState<{ editing?: Game; draft: Draft } | null>(null)
   const [quickAdding, setQuickAdding] = useState(false)
@@ -68,6 +71,9 @@ export function App() {
     return () => clearTimeout(timer)
   }, [])
 
+  // Keep the day's total, so the value can be followed over time.
+  useEffect(() => void recordHistory().catch(() => {}), [games])
+
   // Match box art for games that have none yet, such as ones added offline.
   useEffect(() => {
     for (const g of games) {
@@ -92,6 +98,7 @@ export function App() {
   const typed = query.trim()
   const own = useMemo(() => search(owned, typed), [owned, typed])
   const want = useMemo(() => search(wanted, typed), [wanted, typed])
+  const listing = view === 'own' || view === 'want'
   const addingWanted = !typed && view === 'want'
 
   const openNew = useCallback(
@@ -210,8 +217,27 @@ export function App() {
               <button type="button" aria-pressed={view === 'price'} onClick={() => setView('price')}>
                 Prices
               </button>
+              <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>
+                Stats
+              </button>
             </div>
-            {view === 'price' && owned.length > 0 && <PriceList games={owned} onSave={savePrice} onLoadFile={loadPriceFile} />}
+            {view === 'price' && owned.length > 0 && <PriceList games={owned} order={priceOrder} onOrder={setPriceOrder} onSave={savePrice} onLoadFile={loadPriceFile} />}
+            {view === 'stats' && owned.length > 0 && (
+              <Stats
+                games={owned}
+                onOpen={openGame}
+                onShowConsole={(name) => {
+                  setChosenConsole(name)
+                  setView('own')
+                  scrollTo(0, 0)
+                }}
+                onAddPrices={() => {
+                  setPriceOrder('none')
+                  setView('price')
+                  scrollTo(0, 0)
+                }}
+              />
+            )}
             {shelves.length === 0 && (
               <section className="empty">
                 <h2>{view === 'want' ? 'Nothing on your wishlist yet' : 'No games logged yet'}</h2>
@@ -222,7 +248,7 @@ export function App() {
                 </p>
               </section>
             )}
-            {view !== 'price' && shelves.length > 1 && (
+            {listing && shelves.length > 1 && (
               <div className="filters" role="group" aria-label="Show one console">
                 <button type="button" aria-pressed={!activeConsole} onClick={() => setChosenConsole('')}>
                   All
@@ -234,7 +260,7 @@ export function App() {
                 ))}
               </div>
             )}
-            {(view === 'price' ? [] : shelves)
+            {(listing ? shelves : [])
               .filter((s) => !activeConsole || s.name === activeConsole)
               .map((s) => (
                 <section key={s.name} className="shelf">
@@ -362,41 +388,5 @@ function Results({ query, own, want, onOpen, onGotIt, onAdd }: ResultsProps) {
         </div>
       )}
     </section>
-  )
-}
-
-interface GameListProps {
-  games: Game[]
-  onOpen: (game: Game) => void
-  onGotIt: (game: Game) => void
-  showConsole?: boolean
-}
-
-function GameList({ games, onOpen, onGotIt, showConsole }: GameListProps) {
-  return (
-    <ul className="games">
-      {games.map((g) => (
-        <li key={g.id}>
-          <button type="button" className="spine" data-maker={makerOf(g.console)} onClick={() => onOpen(g)}>
-            <Cover id={g.cover} />
-            <span className="spine-text">
-              <span className="title">{g.title}</span>
-              {g.notes && <span className="notes">{g.notes}</span>}
-            </span>
-            <span className="meta">
-              {showConsole && <span className="console">{g.console}</span>}
-              {g.wanted && g.maxPrice !== undefined && <span>up to {formatMoney(g.maxPrice)}</span>}
-              {!g.wanted && g.value !== undefined && <span className="value">{formatMoney(g.value)}</span>}
-              {g.condition && <span>{g.condition}</span>}
-            </span>
-          </button>
-          {g.wanted && (
-            <button type="button" className="got-it" aria-label={`Got it: ${g.title}`} onClick={() => onGotIt(g)}>
-              Got it
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
   )
 }

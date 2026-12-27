@@ -19,6 +19,8 @@ npm run dev
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format
 - `src/prices.ts`, `src/PriceList.tsx`: the Prices tab, which lists the games to check first
+- `src/stats.ts`, `src/StatsPage.tsx`, `src/ValueChart.tsx`: the Stats tab. The app keeps one total for each day something
+  changed, starting from the first day it ran with this feature
 - `src/checklist.ts`, `src/QuickAdd.tsx`: Quick add, for ticking off many games at once
 - `src/priceFile.ts`: price files, which update many prices at once and nothing else
 - `src/reminder.ts`: when to remind that games aren't backed up

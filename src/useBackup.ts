@@ -28,8 +28,9 @@ export function useBackup(games: Game[], onDone: (message: string) => void) {
     last,
     ...backupStatus(games, last, snoozedUntil, now),
 
-    backUp() {
-      saveBackup(games)
+    async backUp() {
+      // Past totals are a nice extra: never let them stand in the way of a backup.
+      saveBackup(games, await db.history.toArray().catch(() => []))
       saved(Date.now())
       onDone('Backup downloaded. Keep a copy off this device too.')
     },
@@ -37,8 +38,8 @@ export function useBackup(games: Game[], onDone: (message: string) => void) {
     /** Throws an Error whose message can be shown as is. */
     async restore(file: File) {
       const incoming = parse(await file.text())
-      const { added, updated } = await mergeGames(incoming)
-      const time = lastAfterRestore(await db.games.toArray(), incoming, last)
+      const { added, updated } = await mergeGames(incoming.games, incoming.history)
+      const time = lastAfterRestore(await db.games.toArray(), incoming.games, last)
       if (time !== last) saved(time)
       onDone(added || updated ? `Restored: ${added} added, ${updated} updated` : 'Everything in that backup is already here')
     },

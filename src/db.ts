@@ -2,15 +2,18 @@ import Dexie, { type EntityTable } from 'dexie'
 import { newId, type Condition, type Game } from './games'
 import { titleKey } from './match'
 import { newPrices, type PriceFile } from './priceFile'
+import { snapshotOf, type Snapshot } from './stats'
 import type { Suggestion } from './suggest'
 
 export const db = new Dexie('the-collector') as Dexie & {
   games: EntityTable<Game, 'id'>
   /** Small copies of box art, kept so covers show offline. Can always be downloaded again. */
   covers: EntityTable<{ id: string; picture: Blob }, 'id'>
+  history: EntityTable<Snapshot, 'day'>
 }
 db.version(1).stores({ games: 'id' })
 db.version(2).stores({ games: 'id', covers: 'id' })
+db.version(3).stores({ games: 'id', covers: 'id', history: 'day' })
 
 /** A wanted game was bought: move it from the wishlist into the collection. */
 export async function markOwned(id: string): Promise<void> {
@@ -78,9 +81,20 @@ export async function loadPrices(file: PriceFile): Promise<{ before: Game[]; mis
   })
 }
 
-/** Newest version of each game wins. Nothing in the collection is removed. */
-export async function mergeGames(incoming: Game[]): Promise<{ added: number; updated: number }> {
-  return db.transaction('rw', db.games, async () => {
+/** Keeps today's total if it differs from the last one kept. */
+export async function recordHistory(now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.games, db.history, async () => {
+    const today = snapshotOf((await db.games.toArray()).filter((g) => !g.wanted), now)
+    const last = await db.history.orderBy('day').last()
+    if (last ? last.value !== today.value || last.games !== today.games : today.games) await db.history.put(today)
+  })
+}
+
+/** Newest version of each game, and of each day's total, wins. Nothing in the collection is removed. */
+export async function mergeGames(incoming: Game[], history: Snapshot[] = []): Promise<{ added: number; updated: number }> {
+  return db.transaction('rw', db.games, db.history, async () => {
+    const days = new Map((await db.history.toArray()).map((s) => [s.day, s.at]))
+    await db.history.bulkPut(history.filter((s) => s.at > (days.get(s.day) ?? -Infinity)))
     const existing = new Map((await db.games.toArray()).map((g) => [g.id, g]))
     const added = incoming.filter((g) => !existing.has(g.id))
     const updated = incoming.filter((g) => g.updatedAt > (existing.get(g.id)?.updatedAt ?? Infinity))
