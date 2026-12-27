@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Game } from './games'
+import { newPrices, type PriceFile } from './priceFile'
 
 export const db = new Dexie('the-collector') as Dexie & {
   games: EntityTable<Game, 'id'>
@@ -18,6 +19,17 @@ export async function markOwned(id: string): Promise<void> {
 export async function recordPrice(id: string, value: number): Promise<void> {
   const now = Date.now()
   await db.games.update(id, { value, valuedAt: now, updatedAt: now })
+}
+
+/** Returns the games as they were, so loading can be undone. */
+export async function loadPrices(file: PriceFile): Promise<{ before: Game[]; missing: number }> {
+  return db.transaction('rw', db.games, async () => {
+    const games = await db.games.toArray()
+    const { changed, missing } = newPrices(games, file, Date.now())
+    await db.games.bulkPut(changed)
+    const ids = new Set(changed.map((g) => g.id))
+    return { before: games.filter((g) => ids.has(g.id)), missing }
+  })
 }
 
 /** Newest version of each game wins. Nothing in the collection is removed. */

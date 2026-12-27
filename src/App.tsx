@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupPanel, BackupReminder } from './BackupPanel'
 import { Cover } from './Cover'
 import { findCovers, saveListsForOffline } from './covers'
-import { db, markOwned, recordPrice } from './db'
+import { db, loadPrices, markOwned, recordPrice } from './db'
 import { GameForm, type Draft } from './GameForm'
 import { compareConsoles, compareTitles, makerOf, type Game } from './games'
 import { search, type SearchResult } from './match'
 import { formatMoney } from './money'
+import { parsePrices } from './priceFile'
 import { PriceList } from './PriceList'
 import { useBackup } from './useBackup'
 import { decide } from './verdict'
@@ -117,6 +118,21 @@ export function App() {
     })
   }
 
+  async function loadPriceFile(file: File) {
+    const { before, missing } = await loadPrices(parsePrices(await file.text()))
+    const manual = missing ? ` ${countOf(missing)} ${missing === 1 ? "isn't" : "aren't"} in the file.` : ''
+    if (!before.length) {
+      setToast({ message: missing === owned.length ? 'None of your games are in that price file.' : `Your prices are already as new as that file.${manual}` })
+      return
+    }
+    const total = (list: Game[]) => formatMoney(list.reduce((sum, g) => sum + (g.wanted ? 0 : (g.value ?? 0)), 0))
+    const [was, now] = [total(games), total(await db.games.toArray())]
+    setToast({
+      message: `Checked ${countOf(before.length)}. Your total ${was === now ? `is still ${now}` : `went from ${was} to ${now}`}.${manual}`,
+      undo: () => void db.games.bulkPut(before).then(() => setToast(null)),
+    })
+  }
+
   if (!loaded) return null
 
   return (
@@ -193,7 +209,7 @@ export function App() {
                 Prices
               </button>
             </div>
-            {view === 'price' && owned.length > 0 && <PriceList games={owned} onSave={savePrice} />}
+            {view === 'price' && owned.length > 0 && <PriceList games={owned} onSave={savePrice} onLoadFile={loadPriceFile} />}
             {shelves.length === 0 && (
               <section className="empty">
                 <h2>{view === 'want' ? 'Nothing on your wishlist yet' : 'No games logged yet'}</h2>

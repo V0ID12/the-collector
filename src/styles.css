@@ -137,6 +137,7 @@ main { padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 7rem); }
 .meta .value { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .price-intro { margin-bottom: 0.75rem; color: var(--ink-soft); }
+.load-prices { width: 100%; margin-bottom: 1rem; }
 .games .price-item { display: grid; gap: 0; }
 .price-check { display: grid; gap: 0.5rem; padding: 0.75rem 0.875rem 1rem; background: var(--label); border-top: 1px solid var(--edge); border-radius: 0 0 3px 3px; }
 .price-check .secondary { display: grid; place-items: center; text-decoration: none; }
@@ -187,7 +188,7 @@ main > .problem { margin: 0 0 1rem; }
 .dock > * { width: 100%; max-width: 24rem; pointer-events: auto; }
 .add { min-height: 3.5rem; font-size: 1.0625rem; box-shadow: 0 6px 18px rgb(20 16 40 / 0.28); }
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding: 0.25rem 1rem; background: var(--casing); color: var(--casing-ink); border-radius: 6px; overflow-wrap: anywhere; }
-.toast button { min-height: 2.75rem; padding: 0 0.5rem; background: none; border: 0; color: #b9adff; font-weight: 650; }
+.toast button { flex: none; min-height: 2.75rem; padding: 0 0.5rem; background: none; border: 0; color: #b9adff; font-weight: 650; }
 
 /* Full screen on phones, where the keyboard takes half the space; a dialog elsewhere. */
 .sheet { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--plastic); color: var(--ink); overscroll-behavior: contain; }

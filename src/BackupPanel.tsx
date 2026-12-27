@@ -11,7 +11,7 @@ export function BackupReminder({ backup }: { backup: Backup }) {
         {unsaved} new or changed {unsaved === 1 ? "game isn't" : "games aren't"} backed up
       </h2>
       <p>
-        Without a backup, losing this device means losing {unsaved === 1 ? 'it' : 'them'}. {last ? `Your last backup was ${formatDate(last)}.` : "You haven't made a backup yet."}
+        If you lose this device, you lose {unsaved === 1 ? 'that change' : 'those changes'}. {last ? `Your last backup was ${formatDate(last)}.` : "You haven't made a backup yet."}
       </p>
       <div className="backup-actions">
         <button type="button" className="secondary" onClick={backup.backUp}>

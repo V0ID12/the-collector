@@ -19,7 +19,8 @@ export function parse(text: string): Game[] {
   } catch {
     throw new Error("That file isn't a Collector backup. Choose a backup file you saved from this app.")
   }
-  const file = data as { app?: unknown; version?: unknown; games?: unknown } | null
+  const file = data as { app?: unknown; kind?: unknown; version?: unknown; games?: unknown } | null
+  if (file?.app === APP && file.kind === 'prices') throw new Error("That's a price file. Load it from the Prices tab.")
   if (file?.app !== APP || !Array.isArray(file.games)) {
     throw new Error("That file isn't a Collector backup. Choose a backup file you saved from this app.")
   }

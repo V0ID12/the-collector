@@ -1,8 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Cover } from './Cover'
 import { formatDate } from './dates'
 import { makerOf, type Game } from './games'
-import { formatMoney, parseMoney, priceLink } from './money'
+import { formatMoney, parseMoney, priceLink, soldLink } from './money'
 import { gamesToPrice, type PriceOrder } from './prices'
 
 const ORDERS: { order: PriceOrder; label: string; empty: string }[] = [
@@ -15,9 +15,13 @@ interface Props {
   games: Game[]
   /** Records the price as checked today, even when it hasn't changed. */
   onSave: (game: Game, cents: number) => Promise<void>
+  /** Throws an Error whose message can be shown as is. */
+  onLoadFile: (file: File) => Promise<void>
 }
 
-export function PriceList({ games, onSave }: Props) {
+export function PriceList({ games, onSave, onLoadFile }: Props) {
+  const picker = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
   const [order, setOrder] = useState<PriceOrder>('oldest')
   const [openId, setOpenId] = useState('')
   const listed = useMemo(() => gamesToPrice(games, order), [games, order])
@@ -25,6 +29,26 @@ export function PriceList({ games, onSave }: Props) {
   return (
     <section>
       <p className="price-intro">Tap a game to look it up, then save the price for its condition.</p>
+      <button type="button" className="secondary load-prices" onClick={() => picker.current?.click()}>
+        Load a price file
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          setError('')
+          if (file) onLoadFile(file).catch((problem) => setError(problem instanceof Error ? problem.message : "Those prices couldn't be loaded."))
+        }}
+      />
+      {error && (
+        <p className="problem price-intro" role="alert">
+          {error}
+        </p>
+      )}
       <div className="filters" role="group" aria-label="Order">
         {ORDERS.map((o) => (
           <button key={o.order} type="button" aria-pressed={o.order === order} onClick={() => setOrder(o.order)}>
@@ -92,6 +116,9 @@ function PriceCheck({ game, onSave }: { game: Game; onSave: (cents: number) => P
     <form className="price-check" onSubmit={save} noValidate>
       <a className="secondary" href={priceLink(game)} target="_blank" rel="noreferrer">
         Look up on PriceCharting
+      </a>
+      <a className="secondary" href={soldLink(game)} target="_blank" rel="noreferrer">
+        See recent eBay sales
       </a>
       <label htmlFor="price">Price in dollars</label>
       <div className="price-entry">

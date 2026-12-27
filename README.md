@@ -19,6 +19,7 @@ npm run dev
 - `src/db.ts`: storage in the browser (IndexedDB) and merging a restored backup
 - `src/backup.ts`: the backup file format
 - `src/prices.ts`, `src/PriceList.tsx`: the Prices tab, which lists the games to check first
+- `src/priceFile.ts`: price files, which update many prices at once and nothing else
 - `src/reminder.ts`: when to remind that games aren't backed up
 - `src/App.tsx`, `src/GameForm.tsx`, `src/BackupPanel.tsx`: the screens
 
@@ -31,7 +32,8 @@ Save a backup and Restore a backup to move games between devices or addresses.
   holds only the list of names; pictures are downloaded once by the browser, shrunk, and kept for offline use.
   Refresh the lists with `GITHUB_TOKEN=$(gh auth token) node scripts/build-covers.mjs`.
 - The same lists supply the title suggestions (`src/suggest.ts`). The app saves them on the device for offline use.
-- Values are typed in by hand or restored from a backup. The app links to PriceCharting but doesn't read prices from it.
+- Values are typed in by hand, loaded from a price file, or restored from a backup. The app links to PriceCharting and
+  eBay but doesn't read prices from them. `scripts/build-prices.mjs` makes a price file from a list of prices.
 
 ## Publishing
 
