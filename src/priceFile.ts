@@ -16,7 +16,7 @@ export function parsePrices(text: string): PriceFile {
     throw wrong
   }
   if (file?.app !== 'the-collector') throw wrong
-  if (Array.isArray(file.games)) throw new Error("That's a backup. Use Restore a backup, below the list, to load it.")
+  if (Array.isArray(file.games)) throw new Error("That's a backup. To load it, open the menu at the top right and tap Restore a backup.")
   if (file.kind !== 'prices' || !Array.isArray(file.prices) || !Number.isFinite(file.checkedAt)) throw wrong
   if (file.version !== 1) throw new Error('That price file was made for a newer version of the app. Reload the app and try again.')
   for (const p of file.prices as Partial<PriceFile['prices'][number]>[]) {
